@@ -1,9 +1,10 @@
 # Porting Typki to Flutter
 
-Typki moves from Python and Qt to Flutter, so it shares one stack with
-minimalist_journal. The Flutter app replaces the Python one in this repository.
-Until the last stage the Python app keeps working, so Typki stays usable through
-the port.
+Typki moved from Python and Qt to Flutter, so it shares one stack with
+minimalist_journal. The port is finished: the Python app was deleted in stage 6,
+and this document stays as the record of what was decided and why. Mentions of
+Python files below refer to the code as it was before the port; it is in the
+repository's history.
 
 ## Decisions
 
@@ -244,6 +245,11 @@ Each stage ends with passing CI and a commit you can try.
    window from the desktop now saves first, as Quit does, through the window
    channel's close request.
 6. **Cutover.** Delete the Python code, `pyproject.toml` and `uv.lock`.
+   Done, along with the pytest suite (ported in earlier stages) and the
+   stage 0 spike. The compatibility contract above still holds: the installer
+   removes a Python install it finds, and the app reads what the Qt app left
+   (`typki.conf`, drafts, the outbox), so anyone updating from it keeps
+   everything. Cosmic Glass became the default theme here too.
 
 ## Risks
 
