@@ -17,4 +17,8 @@ void main() {
     expect(findTheme(null), defaultTheme);
     expect(findTheme(themes.last.name), themes.last);
   });
+
+  test('the default theme is the frosted one', () {
+    expect(defaultTheme.frosted, isTrue);
+  });
 }

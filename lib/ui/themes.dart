@@ -437,7 +437,9 @@ const themes = [
   ),
 ];
 
-final defaultTheme = themes.first;
+/// The theme until you choose one: Cosmic Glass, frosted where the desktop
+/// can blur and an ordinary dark theme elsewhere.
+final defaultTheme = themes.singleWhere((theme) => theme.name == 'Cosmic Glass');
 
 /// The theme called [name], or the default when there is none.
 TypkiTheme findTheme(String? name) =>
