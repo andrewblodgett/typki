@@ -14,6 +14,7 @@ import 'render/compiler.dart';
 import 'serial_queue.dart';
 
 const defaultSearchLimit = 40;
+const minimumAnkiConnectVersion = 6;
 const updateNotAppliedMessage =
     "Anki did not apply the update. If this note is open in Anki's Browse window "
     'or editor, close it there and save again.';
@@ -107,6 +108,19 @@ class CardService {
   /// Saves and deletes run one at a time, so two saves of the same new card
   /// cannot both find no note and both add one.
   final _writes = SerialQueue();
+
+  /// Checks that AnkiConnect is new enough, and makes or repairs the note
+  /// type, as the app does when it connects. Throws [AnkiUnavailableError]
+  /// when Anki is closed.
+  Future<void> prepareAnki() async {
+    if (await gateway.version() < minimumAnkiConnectVersion) {
+      throw const AnkiConnectTooOldError(
+        'AnkiConnect is out of date. Update it in Anki under Tools, Add-ons.',
+      );
+    }
+    final health = await checkNoteType();
+    if (!health.healthy) await repairNoteType(health);
+  }
 
   Future<note_type.NoteTypeHealth> checkNoteType() async {
     final modelNames = await gateway.modelNames();

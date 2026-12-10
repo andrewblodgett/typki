@@ -182,6 +182,16 @@ Each stage ends with passing CI and a commit you can try.
    from here on, even before the Flutter app exists, because the Qt app reads
    the same library and Anki. Only reviewing `--draft` cards waits for stage 3,
    since the Qt app has no review button.
+   Done. The commands live in `lib/cli`, which like `lib/core` never imports
+   Flutter. A few details settled while building it. A batch is all or
+   nothing: if any card is rejected, none is kept and the rest are reported
+   as "held", so sending the fixed batch again cannot make duplicates (a
+   duplicate front found while saving is the one exception, since Anki only
+   reports it then). Drafts go in `review/` beside `outbox/`. The exit codes
+   are 0 for success (queued counts), 1 when a card or the command failed,
+   64 for a usage mistake, and 69 when a command needs Anki and it is closed.
+   The command line makes or repairs the note type before saving, as the app
+   does when it connects, but never makes the library itself.
 3. **The app.** Shell, themes, Capture, Browse and Global, setup, the editor,
    the save queue, background re-rendering, and the review button for agent
    drafts. At the end of this stage Typki in Flutter does everything the Qt

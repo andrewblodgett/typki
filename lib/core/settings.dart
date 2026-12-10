@@ -1,11 +1,18 @@
-/// Where the library lives. Until the Flutter app has its own settings file
-/// (stage 4), the library path is read from the Qt app's settings, so the
-/// command line and both apps agree on one library.
+/// Where Typki keeps things: the library, and the state folder holding the
+/// outbox and the cards waiting for review. Until the Flutter app has its own
+/// settings file (stage 4), the library path is read from the Qt app's
+/// settings, so the command line and both apps agree on one library.
 library;
 
 import 'dart:io';
 
 const libraryPathSetting = 'library_path';
+
+/// Cards saved while Anki was closed. The app sends them once it connects.
+const outboxDirectoryName = 'outbox';
+
+/// Cards an agent drafted, waiting for you to review them in the app.
+const reviewDirectoryName = 'review';
 
 String homeDirectory([Map<String, String>? environment]) =>
     (environment ?? Platform.environment)['HOME'] ?? '/';
@@ -13,6 +20,14 @@ String homeDirectory([Map<String, String>? environment]) =>
 /// The default library, `~/typki-library`.
 Directory defaultLibrary([Map<String, String>? environment]) =>
     Directory('${homeDirectory(environment)}/typki-library');
+
+/// Where Qt kept Typki's state, `~/.local/share/typki/typki`. The Flutter app
+/// keeps the same folder, so queued cards survive the switch.
+Directory stateDirectory([Map<String, String>? environment]) {
+  final env = environment ?? Platform.environment;
+  final dataHome = env['XDG_DATA_HOME'] ?? '${homeDirectory(env)}/.local/share';
+  return Directory('$dataHome/typki/typki');
+}
 
 /// The file Qt kept Typki's settings in, `~/.config/typki/typki.conf`.
 File qtSettingsFile([Map<String, String>? environment]) {
