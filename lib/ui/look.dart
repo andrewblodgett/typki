@@ -23,9 +23,10 @@ const codeFontSize = 15.0;
 /// How round panels, fields and cards are.
 const panelRadius = 10.0;
 
-/// How opaque editors, fields and cards are on frosted glass: a second, lighter
-/// pane over the window's own.
-const paneOpacity = 0.55;
+/// Editors, fields and cards on frosted glass: a faint white over the window's
+/// glass, so they sit a little lighter than it without tinting the desktop.
+/// Over Cosmic Glass's ground it gives about the theme's opaque panel color.
+const frostedPane = Color(0x1cffffff);
 
 @immutable
 class Look {
@@ -60,7 +61,7 @@ class Look {
   };
 
   /// Editors, fields and cards.
-  Color get surface => frosted ? theme.panel.withValues(alpha: paneOpacity) : theme.panel;
+  Color get surface => frosted ? frostedPane : theme.panel;
 
   /// Interface text.
   final TextStyle ui;

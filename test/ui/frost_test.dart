@@ -24,7 +24,7 @@ void main() {
   test('a frosted look lets the desktop through the window and the panes', () {
     final look = Look(glass, frostOpacity: 0.78);
     expect(look.ground.a, closeTo(0.78, 0.01));
-    expect(look.surface.a, closeTo(paneOpacity, 0.01));
+    expect(look.surface, frostedPane);
   });
 
   test('without frost every theme is opaque, Cosmic Glass included', () {

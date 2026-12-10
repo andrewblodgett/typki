@@ -239,7 +239,7 @@ Each stage ends with passing CI and a commit you can try.
    including X11, Cosmic Glass is simply an opaque dark theme and "Frost
    strength…" in the menu says it needs a desktop that blurs. While frosted,
    the window's background takes the chosen opacity and editors and cards are
-   a lighter pane at 55%, while menus and dialogs stay opaque so they read
+   a faint white pane over it, while menus and dialogs stay opaque so they read
    over anything. The slider shows how much of the desktop shows through (5%
    to 50%, 22% by default), which is one minus the stored opacity. Closing the
    window from the desktop now saves first, as Quit does, through the window
