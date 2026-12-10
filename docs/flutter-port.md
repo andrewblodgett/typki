@@ -70,8 +70,10 @@ does, so the app recognizes the card's template when you open it later.
 **Drafts for review.** `--draft` writes the card into a review folder beside
 the outbox. The app watches that folder. A status bar button reads "3 cards to
 review" and opens each card in Capture, where you edit it and save it or
-discard it. That makes the guide's rule simple: save directly unless you asked
-to check the cards first, or the agent is unsure about the content.
+discard it. Agents draft by default: they save straight to Anki only when you
+say so ("add it directly", "save these to Anki"). The command itself saves
+unless given `--draft`, because a script or a person at the terminal usually
+means to save; the default for agents lives in the guide and the skill.
 
 **The agent guide.** `typki agent-guide` prints instructions built from your
 setup at that moment, so they are always current:
@@ -82,7 +84,8 @@ setup at that moment, so they are always current:
 - your decks, when Anki is reachable;
 - how you like cards written: one idea per card, Typst math rather than LaTeX
   (`$x^2$`, `frac(a, b)`, `RR`), and check first with `--check`;
-- when to use `--draft`, and to ask you for the deck when none is obvious.
+- to use `--draft` unless you asked for the card to be saved directly, and to
+  ask you for the deck when none is obvious.
 
 `typki --help` points to it, so an agent that has never heard of Typki finds it
 on its own.
@@ -90,8 +93,9 @@ on its own.
 **The Claude Code skill.** `install.sh` also writes
 `~/.claude/skills/typki/SKILL.md`. Its description tells Claude Code to use it
 when you ask for a flashcard, an Anki card, or to remember something for later
-review, in any project. The skill itself stays short: it says to run
-`typki agent-guide` and follow it. The real instructions then always match your
+review, in any project. The skill itself stays short: it says to always add
+cards with `--draft` unless you explicitly asked to save them directly, then to
+run `typki agent-guide` and follow it. The real instructions then always match your
 installed version and your header. Uninstalling removes the skill too.
 
 ## What must not change
@@ -179,14 +183,13 @@ Each stage ends with passing CI and a commit you can try.
   built is the widget layer: highlighting, the completion popup and bracket
   matching.
 
-## Open questions
+## Settled questions
 
-1. **Showing SVGs.** Flutter can't draw SVG on its own. The proposal is the
-   `flutter_svg` package, which is maintained alongside Flutter. The other
-   option, with no added dependency, is to have Typst also render a PNG for
-   display, which doubles the compiles. Stage 0 checks that `flutter_svg` draws
-   Typst's output correctly before anything depends on it.
-2. **Reading `settings.toml`.** Use a small TOML package, or a small parser for
-   the one table of shortcuts Typki reads.
-3. **Android.** The journal builds an Android app too. Typki needs desktop Anki
-   and the Typst CLI, so the proposal is Linux only.
+1. **Showing SVGs.** Flutter can't draw SVG on its own, so the app uses the
+   `flutter_svg` package, which is maintained alongside Flutter. Stage 0 checks
+   that it draws Typst's output correctly before anything depends on it. If it
+   doesn't, the fallback is having Typst also render a PNG for display.
+2. **Reading `settings.toml`.** A small parser for the one table of shortcuts
+   Typki reads, rather than a package.
+3. **Platforms.** Linux only. Typki needs desktop Anki and the Typst CLI, so
+   there is no Android build.
