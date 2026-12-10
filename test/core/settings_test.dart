@@ -44,4 +44,19 @@ void main() {
   test('with no settings the default library is used', () {
     expect(resolveLibrary(environment: environment()).path, '${home.path}/typki-library');
   });
+
+  test("the app's own settings win over the Qt app's, which seed them", () {
+    writeQtSettings('[General]\nlibrary_path=/qt\ntheme=Nord\nanki_connected_once=true\n');
+    final seeded = AppSettings.load(
+      appSettingsFile(environment()),
+      qtSettings: qtSettingsFile(environment()),
+    );
+    expect((seeded.libraryPath, seeded.theme, seeded.ankiConnectedOnce), ('/qt', 'Nord', true));
+    seeded
+      ..libraryPath = '/flutter'
+      ..save();
+    expect(resolveLibrary(environment: environment()).path, '/flutter');
+    final reloaded = AppSettings.load(appSettingsFile(environment()));
+    expect((reloaded.libraryPath, reloaded.theme), ('/flutter', 'Nord'));
+  });
 }

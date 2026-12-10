@@ -196,6 +196,23 @@ Each stage ends with passing CI and a commit you can try.
    the save queue, background re-rendering, and the review button for agent
    drafts. At the end of this stage Typki in Flutter does everything the Qt
    version does.
+   Done. The app is built on the widgets layer alone, without Material, like
+   the journal. What each page does lives in a session class
+   (`capture_session.dart`, `browse_session.dart`, `global_session.dart`,
+   joined by `app_state.dart`), so the Qt smoke tests are ported against those
+   in `test/ui/app_state_test.dart` without driving widgets. Details settled
+   along the way:
+   A card an agent drafted opens for review and never saves itself. Save sends
+   it to Anki and takes it out of `review/`, Discard deletes it, and either one
+   moves on to the next draft. Edits made while reviewing are written back to
+   `review/`, so a restart reopens the card still under review.
+   The save queue writes each card to the outbox before sending it, rather than
+   only when Anki is closed. That is what keeps a card safe if the app is
+   closed mid-save, because Flutter on Linux has no window-close hook until the
+   journal's runner code arrives in stage 5.
+   The app keeps its own settings (library, theme, whether Anki has answered
+   once) in `~/.config/typki/settings.json`, read on first run from the Qt
+   app's `typki.conf`. This pulls part of stage 4 forward.
 4. **Install and migrate.** `install.sh` from the release, installing both
    executables, the launcher entry and the Claude Code skill, reading the old
    Qt settings, and the README.

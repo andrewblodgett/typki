@@ -1,12 +1,19 @@
-/// Where Typki keeps things: the library, and the state folder holding the
-/// outbox and the cards waiting for review. Until the Flutter app has its own
-/// settings file (stage 4), the library path is read from the Qt app's
-/// settings, so the command line and both apps agree on one library.
+/// Where Typki keeps things: the app's settings, the library, and the state
+/// folder holding the outbox and the cards waiting for review.
+///
+/// The app keeps its settings in `~/.config/typki/settings.json`. The first
+/// time it runs, it starts them from what the Qt app saved in `typki.conf`, so
+/// the library, theme and first-run state carry over.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
+import 'library/files.dart';
+
 const libraryPathSetting = 'library_path';
+const themeSetting = 'theme';
+const ankiConnectedOnceSetting = 'anki_connected_once';
 
 /// Cards saved while Anki was closed. The app sends them once it connects.
 const outboxDirectoryName = 'outbox';
@@ -36,6 +43,60 @@ File qtSettingsFile([Map<String, String>? environment]) {
   return File('$configHome/typki/typki.conf');
 }
 
+/// The app's own settings file, `~/.config/typki/settings.json`.
+File appSettingsFile([Map<String, String>? environment]) =>
+    File('${qtSettingsFile(environment).parent.path}/settings.json');
+
+/// What the app remembers between runs.
+class AppSettings {
+  AppSettings(this.file, {this.libraryPath, this.theme, this.ankiConnectedOnce = false});
+
+  /// The settings in [file], else what the Qt app saved, else none.
+  factory AppSettings.load(File file, {File? qtSettings}) {
+    if (file.existsSync()) {
+      try {
+        final data = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+        return AppSettings(
+          file,
+          libraryPath: data[libraryPathSetting] as String?,
+          theme: data[themeSetting] as String?,
+          ankiConnectedOnce: data[ankiConnectedOnceSetting] == true,
+        );
+      } on FormatException {
+        // A damaged file is replaced the next time settings are saved.
+      } on TypeError {
+        // Likewise for one with the wrong shape.
+      }
+    }
+    if (qtSettings != null && qtSettings.existsSync()) {
+      final qt = parseQtSettings(qtSettings.readAsStringSync());
+      return AppSettings(
+        file,
+        libraryPath: qt[libraryPathSetting],
+        theme: qt[themeSetting],
+        ankiConnectedOnce: qt[ankiConnectedOnceSetting] == 'true',
+      );
+    }
+    return AppSettings(file);
+  }
+
+  final File file;
+  String? libraryPath;
+  String? theme;
+
+  /// Whether Anki has ever answered; until it has, the app opens on setup.
+  bool ankiConnectedOnce;
+
+  void save() => writeTextAtomically(
+    file,
+    const JsonEncoder.withIndent('  ').convert({
+      libraryPathSetting: libraryPath,
+      themeSetting: theme,
+      ankiConnectedOnceSetting: ankiConnectedOnce,
+    }),
+  );
+}
+
 /// Reads the `[General]` keys of a Qt INI settings file. Only plain string
 /// values are understood, which is all Typki ever stored there; Qt wraps a
 /// string in quotes when it holds a comma and escapes quotes and backslashes.
@@ -63,19 +124,20 @@ String _unquote(String value) {
   return value.replaceAllMapped(RegExp(r'\\(.)'), (match) => match[1]!);
 }
 
-/// The library to use: the one asked for, else the one the Qt app remembered,
-/// else the default.
+/// The library to use: the one asked for, else the one the app remembers
+/// (in its own settings, or the Qt app's), else the default.
 Directory resolveLibrary({String? requested, Map<String, String>? environment}) {
-  if (requested != null) return Directory(_expandHome(requested, environment)).absolute;
-  final settings = qtSettingsFile(environment);
-  if (settings.existsSync()) {
-    final stored = parseQtSettings(settings.readAsStringSync())[libraryPathSetting];
-    if (stored != null && stored.isNotEmpty) return Directory(stored);
-  }
+  if (requested != null) return Directory(expandHome(requested, environment)).absolute;
+  final settings = AppSettings.load(
+    appSettingsFile(environment),
+    qtSettings: qtSettingsFile(environment),
+  );
+  final stored = settings.libraryPath;
+  if (stored != null && stored.isNotEmpty) return Directory(stored);
   return defaultLibrary(environment);
 }
 
-String _expandHome(String path, Map<String, String>? environment) {
+String expandHome(String path, [Map<String, String>? environment]) {
   if (path == '~') return homeDirectory(environment);
   if (path.startsWith('~/')) return '${homeDirectory(environment)}${path.substring(1)}';
   return path;
