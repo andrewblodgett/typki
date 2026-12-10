@@ -37,10 +37,11 @@ void main() {
     expect(output.messages, isEmpty);
   });
 
-  test('reports errors in the short format', () async {
+  test('reports errors with their location and hints', () async {
     final output = await TypstCli(fetchedTypst).compileSvg('fine\n\$ x^ \$\n', root: library.path);
     expect(output.ok, isFalse);
-    expect(output.messages, contains('<stdin>:2:4: error: expected expression'));
+    expect(output.messages, startsWith('error: expected expression\n'));
+    expect(output.messages, contains('┌─ <stdin>:2:4'));
   });
 
   group('locateTypst', () {

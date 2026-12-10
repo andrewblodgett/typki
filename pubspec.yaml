@@ -6,9 +6,11 @@ version: 0.2.0
 environment:
   sdk: ^3.14.2
 
-# Kept small on purpose, like minimalist_journal's: Flutter itself, plus flutter_svg
-# because Flutter cannot draw the SVGs Typst makes.
+# Kept small on purpose, like minimalist_journal's: Flutter itself, flutter_svg
+# because Flutter cannot draw the SVGs Typst makes, and crypto (from the Dart team)
+# for the SHA-256 in a card's preamble hash.
 dependencies:
+  crypto: ^3.0.6
   flutter:
     sdk: flutter
   flutter_svg: ^2.5.1

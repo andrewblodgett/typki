@@ -42,8 +42,8 @@ class TypstOutput {
 
   final String? svg;
 
-  /// Errors and warnings in Typst's short format, one per line:
-  /// `<stdin>:17:4: error: expected expression`.
+  /// Errors and warnings as Typst prints them for people: a block per message,
+  /// with its location, the source line and any hints (see diagnostics.dart).
   final String messages;
 
   bool get ok => svg != null;
@@ -78,6 +78,8 @@ class TypstCli {
     List<String> fontDirectories = const [],
   }) async {
     final process = await Process.start(executable, [
+      '--color',
+      'never',
       'compile',
       '-',
       '-',
@@ -89,8 +91,6 @@ class TypstCli {
       root,
       for (final directory in fontDirectories) ...['--font-path', directory],
       '--ignore-system-fonts',
-      '--diagnostic-format',
-      'short',
     ], workingDirectory: root);
     process.stdin.add(utf8.encode(source));
     await process.stdin.close();
