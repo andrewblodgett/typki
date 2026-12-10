@@ -18,9 +18,11 @@ import 'core/render/compiler.dart';
 import 'core/render/typst_cli.dart';
 import 'core/settings.dart';
 import 'core/typst_syntax/catalog.dart';
+import 'platform/window.dart';
 import 'ui/app.dart';
 import 'ui/app_state.dart';
 import 'ui/look.dart';
+import 'ui/shell.dart';
 import 'ui/themes.dart';
 
 Future<void> main(List<String> arguments) async {
@@ -71,5 +73,8 @@ Future<void> main(List<String> arguments) async {
     showSetup: fakeAnki == null ? null : false,
   )..start();
   unawaited(queryCatalog(typst).then((catalog) => app.catalog = catalog));
-  runApp(TypkiApp(app: app));
+  late final AppWindow window;
+  // Closing the window from the desktop saves first, like Quit does.
+  window = AppWindow(onCloseRequested: () => quit(app, window));
+  runApp(TypkiApp(app: app, window: window));
 }

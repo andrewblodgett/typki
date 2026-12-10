@@ -59,4 +59,15 @@ void main() {
     final reloaded = AppSettings.load(appSettingsFile(environment()));
     expect((reloaded.libraryPath, reloaded.theme), ('/flutter', 'Nord'));
   });
+
+  test('the frost opacity is remembered, and kept within its range', () {
+    final file = appSettingsFile(environment());
+    expect(AppSettings.load(file).frostOpacity, defaultFrostOpacity);
+    AppSettings(file, frostOpacity: 0.6).save();
+    expect(AppSettings.load(file).frostOpacity, 0.6);
+    final settings = AppSettings(file)..frostOpacity = 0.1;
+    expect(settings.frostOpacity, lowestFrostOpacity);
+    settings.frostOpacity = 2;
+    expect(settings.frostOpacity, highestFrostOpacity);
+  });
 }

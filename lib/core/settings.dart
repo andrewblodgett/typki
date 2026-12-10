@@ -14,6 +14,16 @@ import 'library/files.dart';
 const libraryPathSetting = 'library_path';
 const themeSetting = 'theme';
 const ankiConnectedOnceSetting = 'anki_connected_once';
+const frostOpacitySetting = 'frost_opacity';
+
+/// How opaque a frosted window stays: at 1 the desktop would not show at all,
+/// and below about a half the text gets hard to read over a busy desktop.
+const lowestFrostOpacity = 0.5;
+const highestFrostOpacity = 0.95;
+const defaultFrostOpacity = 0.78;
+
+double clampFrostOpacity(double opacity) =>
+    opacity.clamp(lowestFrostOpacity, highestFrostOpacity).toDouble();
 
 /// Cards saved while Anki was closed. The app sends them once it connects.
 const outboxDirectoryName = 'outbox';
@@ -49,7 +59,13 @@ File appSettingsFile([Map<String, String>? environment]) =>
 
 /// What the app remembers between runs.
 class AppSettings {
-  AppSettings(this.file, {this.libraryPath, this.theme, this.ankiConnectedOnce = false});
+  AppSettings(
+    this.file, {
+    this.libraryPath,
+    this.theme,
+    this.ankiConnectedOnce = false,
+    double frostOpacity = defaultFrostOpacity,
+  }) : _frostOpacity = clampFrostOpacity(frostOpacity);
 
   /// The settings in [file], else what the Qt app saved, else none.
   factory AppSettings.load(File file, {File? qtSettings}) {
@@ -61,6 +77,10 @@ class AppSettings {
           libraryPath: data[libraryPathSetting] as String?,
           theme: data[themeSetting] as String?,
           ankiConnectedOnce: data[ankiConnectedOnceSetting] == true,
+          frostOpacity: switch (data[frostOpacitySetting]) {
+            final num opacity => opacity.toDouble(),
+            _ => defaultFrostOpacity,
+          },
         );
       } on FormatException {
         // A damaged file is replaced the next time settings are saved.
@@ -87,12 +107,18 @@ class AppSettings {
   /// Whether Anki has ever answered; until it has, the app opens on setup.
   bool ankiConnectedOnce;
 
+  /// How opaque the window stays when the theme is frosted glass.
+  double get frostOpacity => _frostOpacity;
+  set frostOpacity(double opacity) => _frostOpacity = clampFrostOpacity(opacity);
+  double _frostOpacity;
+
   void save() => writeTextAtomically(
     file,
     const JsonEncoder.withIndent('  ').convert({
       libraryPathSetting: libraryPath,
       themeSetting: theme,
       ankiConnectedOnceSetting: ankiConnectedOnce,
+      frostOpacitySetting: frostOpacity,
     }),
   );
 }

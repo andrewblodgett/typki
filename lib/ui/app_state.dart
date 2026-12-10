@@ -169,6 +169,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// How opaque the window stays when the theme is frosted glass.
+  double get frostOpacity => paths.settings.frostOpacity;
+
+  void setFrostOpacity(double opacity) {
+    paths.settings
+      ..frostOpacity = opacity
+      ..save();
+    notifyListeners();
+  }
+
   void dismissSetup() {
     setupVisible = false;
     capture.frontFocus.requestFocus();

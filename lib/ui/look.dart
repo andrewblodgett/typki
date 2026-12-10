@@ -23,9 +23,13 @@ const codeFontSize = 15.0;
 /// How round panels, fields and cards are.
 const panelRadius = 10.0;
 
+/// How opaque editors, fields and cards are on frosted glass: a second, lighter
+/// pane over the window's own.
+const paneOpacity = 0.55;
+
 @immutable
 class Look {
-  Look(this.theme)
+  Look(this.theme, {this.frostOpacity})
     : ui = TextStyle(
         fontFamily: uiFontFamilies.first,
         fontFamilyFallback: uiFontFamilies.sublist(1),
@@ -42,6 +46,21 @@ class Look {
       );
 
   final TypkiTheme theme;
+
+  /// How opaque the window is while it is frosted glass, or null while it is
+  /// not: the theme is not frosted, or the desktop cannot blur.
+  final double? frostOpacity;
+
+  bool get frosted => frostOpacity != null;
+
+  /// The window's background.
+  Color get ground => switch (frostOpacity) {
+    final opacity? => theme.chrome.withValues(alpha: opacity),
+    null => theme.chrome,
+  };
+
+  /// Editors, fields and cards.
+  Color get surface => frosted ? theme.panel.withValues(alpha: paneOpacity) : theme.panel;
 
   /// Interface text.
   final TextStyle ui;
@@ -62,5 +81,6 @@ class LookScope extends InheritedWidget {
   final Look look;
 
   @override
-  bool updateShouldNotify(LookScope oldWidget) => look.theme != oldWidget.look.theme;
+  bool updateShouldNotify(LookScope oldWidget) =>
+      look.theme != oldWidget.look.theme || look.frostOpacity != oldWidget.look.frostOpacity;
 }

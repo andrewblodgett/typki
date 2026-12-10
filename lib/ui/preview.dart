@@ -91,7 +91,8 @@ class CardPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Look.of(context).theme;
+    final look = Look.of(context);
+    final theme = look.theme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -127,7 +128,7 @@ class CardPreview extends StatelessWidget {
                       vertical: framePaddingY,
                     ),
                     decoration: BoxDecoration(
-                      color: theme.panel,
+                      color: look.surface,
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Column(

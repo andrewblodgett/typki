@@ -1,23 +1,26 @@
-/// The window's contents: the tabs and the menu at the top, the current page
-/// (or the setup page), and the status bar. The app's keyboard shortcuts are
-/// caught here.
+/// The window's contents, in its frame: the top bar (tabs, menu and window
+/// buttons, and the place to drag the window by), the current page (or the
+/// setup page), and the status bar. The app's keyboard shortcuts are caught
+/// here.
 library;
-
-import 'dart:ui' show AppExitType;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/library/shortcut_settings.dart';
+import '../platform/window.dart';
 import 'app_state.dart';
 import 'browse_page.dart';
 import 'capture_page.dart';
+import 'frost_strength.dart';
 import 'global_page.dart';
 import 'keys.dart';
 import 'look.dart';
 import 'setup_page.dart';
 import 'themes.dart';
 import 'widgets.dart';
+import 'window_buttons.dart';
+import 'window_frame.dart';
 
 const _quit = SingleActivator(LogicalKeyboardKey.keyQ, control: true);
 
@@ -50,15 +53,18 @@ void _onCapture(AppState app, void Function() then) {
 /// The menu's own actions after the shortcut actions in this group.
 const _viewActions = {'show_capture', 'show_browse', 'show_global', 'search', 'toggle_phone'};
 
-Future<void> quit(AppState app) async {
+/// Saves what can be saved, then closes the window. Closing the window from
+/// the desktop comes here too (see main.dart).
+Future<void> quit(AppState app, AppWindow window) async {
   app.flushBeforeClosing();
-  await ServicesBinding.instance.exitApplication(AppExitType.required);
+  await window.close();
 }
 
 class Shell extends StatelessWidget {
-  const Shell({super.key, required this.app});
+  const Shell({super.key, required this.app, required this.window});
 
   final AppState app;
+  final AppWindow window;
 
   /// The shortcuts as settings.toml sets them, each with its action key.
   Map<String, SingleActivator> get _activators => {
@@ -67,25 +73,24 @@ class Shell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = Look.of(context);
     final activators = _activators;
     final handlers = shortcutHandlers(app, context);
     final reserved = {...activators.values, _quit};
     return CallbackShortcuts(
       bindings: {
         for (final MapEntry(:key, :value) in activators.entries) value: handlers[key]!,
-        _quit: () => quit(app),
+        _quit: () => quit(app, window),
       },
       child: Focus(
         autofocus: true,
-        child: ColoredBox(
-          color: look.theme.chrome,
+        child: WindowFrame(
+          window: window,
           child: ListenableBuilder(
             listenable: app,
             builder: (context, _) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!app.setupVisible) _TopBar(app: app, activators: activators),
+                _TopBar(app: app, window: window, activators: activators),
                 Expanded(
                   child: app.setupVisible
                       ? SetupPage(error: app.setupError, onDismiss: app.dismissSetup)
@@ -119,63 +124,85 @@ class Shell extends StatelessWidget {
   }
 }
 
+/// The tabs, the menu and the window buttons. Its empty parts are the
+/// window's title bar: drag them to move the window, double-click them to
+/// maximize it.
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.app, required this.activators});
+  const _TopBar({required this.app, required this.window, required this.activators});
 
   final AppState app;
+  final AppWindow window;
   final Map<String, SingleActivator> activators;
 
   @override
-  Widget build(BuildContext context) {
-    final look = Look.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(left: 16, right: 12, top: 4),
-      child: Row(
-        children: [
-          for (final (page, label) in [
-            (AppPage.capture, 'Capture'),
-            (AppPage.browse, 'Browse'),
-            (AppPage.global, 'Global'),
-          ])
-            Clickable(
-              key: ValueKey('tab-${page.name}'),
-              canFocus: false,
-              onTap: () => app.showPage(page),
-              builder: (context, hovered, _) {
-                final current = app.page == page;
-                return Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 10),
-                  padding: const EdgeInsets.only(top: 10, bottom: 8, left: 4, right: 4),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        width: 2,
-                        color: current ? look.theme.accent : const Color(0x00000000),
-                      ),
-                    ),
-                  ),
-                  child: Text(
-                    label,
-                    style: look.ui.copyWith(
-                      color: current || hovered ? look.theme.text : look.theme.muted,
-                    ),
-                  ),
-                );
-              },
-            ),
-          const Spacer(),
-          Builder(
-            builder: (context) => Button(
-              '☰',
-              key: const ValueKey('menu'),
-              kind: ButtonKind.flat,
-              canFocus: false,
-              onTap: () => _openMenu(context),
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Positioned.fill(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onPanStart: (_) => window.startMove(),
+          onDoubleTap: window.toggleMaximize,
+        ),
       ),
-    );
+      Padding(
+        padding: const EdgeInsets.only(left: 16, right: 4, top: 4),
+        child: Row(
+          children: [
+            if (!app.setupVisible) ..._tabs(context),
+            const Spacer(),
+            if (!app.setupVisible)
+              Builder(
+                builder: (context) => Button(
+                  '☰',
+                  key: const ValueKey('menu'),
+                  kind: ButtonKind.flat,
+                  canFocus: false,
+                  onTap: () => _openMenu(context),
+                ),
+              ),
+            const SizedBox(width: 8),
+            WindowButtons(window: window, onClose: () => quit(app, window)),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  List<Widget> _tabs(BuildContext context) {
+    final look = Look.of(context);
+    return [
+      for (final (page, label) in [
+        (AppPage.capture, 'Capture'),
+        (AppPage.browse, 'Browse'),
+        (AppPage.global, 'Global'),
+      ])
+        Clickable(
+          key: ValueKey('tab-${page.name}'),
+          canFocus: false,
+          onTap: () => app.showPage(page),
+          builder: (context, hovered, _) {
+            final current = app.page == page;
+            return Container(
+              margin: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.only(top: 10, bottom: 8, left: 4, right: 4),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    width: 2,
+                    color: current ? look.theme.accent : const Color(0x00000000),
+                  ),
+                ),
+              ),
+              child: Text(
+                label,
+                style: look.ui.copyWith(
+                  color: current || hovered ? look.theme.text : look.theme.muted,
+                ),
+              ),
+            );
+          },
+        ),
+    ];
   }
 
   void _openMenu(BuildContext context) {
@@ -198,8 +225,16 @@ class _TopBar extends StatelessWidget {
         for (final action in shortcutActions)
           if (_viewActions.contains(action.key)) item(action),
       ],
-      [MenuItem('Theme…', () => _openThemes(context, position))],
-      [MenuItem('Quit', () => quit(app), detail: describeKeys(_quit))],
+      [
+        MenuItem('Theme…', () => _openThemes(context, position)),
+        if (app.theme.frosted)
+          MenuItem(
+            'Frost strength…',
+            window.state.frostAvailable ? () => showFrostStrength(context, position, app) : null,
+            detail: window.state.frostAvailable ? null : 'needs a desktop that blurs',
+          ),
+      ],
+      [MenuItem('Quit', () => quit(app, window), detail: describeKeys(_quit))],
     ]);
   }
 

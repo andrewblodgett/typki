@@ -153,7 +153,7 @@ proves the new pipeline on your real cards.
 | `anki/` (gateway, AnkiConnect, note type, search) | `core/anki/` | `dart:io` HttpClient, no package needed. |
 | `anki/fake_anki.py` | `core/anki/fake_anki.dart` | A `dart:io` HttpServer, used by tests and `--fake-anki`. |
 | `card_service.py`, `rerender/`, `diagnose.py` | `core/` | Direct port. |
-| `ui/theme.py` | `ui/themes.dart`, `ui/look.dart` | All 16 themes, plus Cosmic Glass in stage 4. |
+| `ui/theme.py` | `ui/themes.dart`, `ui/look.dart` | All 16 themes, plus Cosmic Glass in stage 5. |
 | `ui/editor.py`, `editor_field.py` | `ui/editor/` | A Typst editor built on `TextEditingController.buildTextSpan` for highlighting, with an overlay for completion and the existing edit commands. The most work in the UI. |
 | `ui/preview.py`, `browser.py` | `ui/` | Shows the SVGs (see the open question). |
 | `ui/capture.py`, `global_page.py`, `setup_page.py`, `main_window.py` | `ui/` | Rebuilt as Flutter pages under one shell, like the journal's. |
@@ -230,6 +230,19 @@ Each stage ends with passing CI and a commit you can try.
    works once this branch is merged.
 5. **Frosted glass.** The journal's runner code, the Cosmic Glass theme, and the
    frost strength slider (50% to 95% opaque, default 78%).
+   Done. The runner is the journal's: the window is bare (no title bar from
+   the desktop, a transparent background, drawn with Skia), the app draws its
+   own frame, rounded corners and window buttons, and the top bar moves the
+   window. `frost.cc` asks the compositor to blur through
+   `ext-background-effect-v1`, which COSMIC and KWin offer; elsewhere,
+   including X11, Cosmic Glass is simply an opaque dark theme and "Frost
+   strength…" in the menu says it needs a desktop that blurs. While frosted,
+   the window's background takes the chosen opacity and editors and cards are
+   a lighter pane at 55%, while menus and dialogs stay opaque so they read
+   over anything. The slider shows how much of the desktop shows through (5%
+   to 50%, 22% by default), which is one minus the stored opacity. Closing the
+   window from the desktop now saves first, as Quit does, through the window
+   channel's close request.
 6. **Cutover.** Delete the Python code, `pyproject.toml` and `uv.lock`.
 
 ## Risks

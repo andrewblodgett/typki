@@ -49,6 +49,8 @@ flutter run -d linux
 
 To keep the library somewhere else (for example a synced folder), run `typki --library /path/to/folder` once; Typki remembers it.
 
+**Themes.** Pick one under ☰ → Theme…. **Cosmic Glass** lets your desktop show through the window, blurred, on desktops that support it (COSMIC, and recent versions of KDE Plasma); set how much shows through with ☰ → Frost strength…. Elsewhere it's an ordinary dark theme.
+
 **Templates.** Any function in the header whose name starts with a capital letter, like `#let Theorem(name, statement) = ...`, shows up in the template menu. Lowercase functions stay plain helpers.
 
 **If cards look wrong.** `typki --diagnose` prints your header and how your most recent cards are stored in Anki, which is the first thing to look at (and to paste into a bug report).

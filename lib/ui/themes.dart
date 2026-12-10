@@ -1,10 +1,13 @@
-/// The color themes: the same sixteen the Qt app had, dark ones first.
+/// The color themes: the sixteen the Qt app had, plus Cosmic Glass, dark ones
+/// first.
 library;
 
 import 'package:flutter/widgets.dart';
 
 /// A theme's colors. [chrome] is the window, [panel] the editors and cards,
-/// [raised] menus and hovered things; the last seven color Typst source.
+/// [raised] menus and hovered things; the last seven color Typst source. A
+/// [frosted] theme lets the desktop show through the window, blurred, where
+/// the desktop can blur (see lib/platform/window.dart).
 @immutable
 class TypkiTheme {
   const TypkiTheme({
@@ -27,6 +30,7 @@ class TypkiTheme {
     required this.math,
     required this.comment,
     required this.heading,
+    this.frosted = false,
   });
 
   final String name;
@@ -48,6 +52,7 @@ class TypkiTheme {
   final Color math;
   final Color comment;
   final Color heading;
+  final bool frosted;
 
   /// Every color, for checking them all at once.
   List<Color> get colors => [
@@ -260,6 +265,28 @@ const themes = [
     math: Color(0xff6c71c4),
     comment: Color(0xff586e75),
     heading: Color(0xffcb4b16),
+  ),
+  TypkiTheme(
+    name: 'Cosmic Glass',
+    dark: true,
+    frosted: true,
+    chrome: Color(0xff161a2b),
+    panel: Color(0xff1f2440),
+    raised: Color(0xff2a3052),
+    border: Color(0xff3a4170),
+    selection: Color(0xff3b4a80),
+    text: Color(0xffe6e8f2),
+    muted: Color(0xff9aa3c7),
+    accent: Color(0xff94ebeb),
+    error: Color(0xffff8fa3),
+    warning: Color(0xfff5d48c),
+    keyword: Color(0xffc8a2ff),
+    function: Color(0xff94ebeb),
+    string: Color(0xffa6e3a1),
+    number: Color(0xfff5b78c),
+    math: Color(0xff8fc3ff),
+    comment: Color(0xff7d86ad),
+    heading: Color(0xffffc2e2),
   ),
   TypkiTheme(
     name: 'Everforest Light',

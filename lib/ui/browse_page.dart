@@ -228,10 +228,10 @@ class _BrowsePageState extends State<BrowsePage> {
         margin: const EdgeInsets.all(5),
         padding: const EdgeInsets.all(tilePadding - 5),
         decoration: BoxDecoration(
-          color: selected || hovered ? theme.raised : theme.panel,
+          color: selected || hovered ? theme.raised : look.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected ? theme.accent : (hovered ? theme.raised : theme.panel),
+            color: selected ? theme.accent : (hovered ? theme.raised : look.surface),
           ),
         ),
         child: Column(

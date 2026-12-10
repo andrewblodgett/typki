@@ -196,9 +196,9 @@ class TemplateButton extends StatelessWidget {
       builder: (context, hovered, focused) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: hovered ? look.theme.raised : look.theme.panel,
+          color: hovered ? look.theme.raised : look.surface,
           borderRadius: BorderRadius.circular(panelRadius),
-          border: Border.all(color: focused ? look.theme.accent : look.theme.panel),
+          border: Border.all(color: focused ? look.theme.accent : look.surface),
         ),
         child: Row(
           children: [
