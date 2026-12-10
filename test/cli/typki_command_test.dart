@@ -311,4 +311,44 @@ void main() {
     expect(help.out, contains('typki agent-guide'));
     expect((await typki([], onTestSetup: false)).exitCode, exitUsage);
   });
+
+  group('with no command', () {
+    late File app;
+    late List<List<String>> opened;
+
+    setUp(() {
+      app = File('${temporary.path}/$appExecutableName')..writeAsStringSync('');
+      opened = [];
+    });
+
+    Future<int> bareTypki(List<String> arguments, {String? appPath}) => runTypki(
+      arguments,
+      Console(
+        out: StringBuffer(),
+        err: StringBuffer(),
+        readInput: () async => '',
+        environment: environment,
+      ),
+      appPath: appPath ?? app.path,
+      openApp: (executable, arguments) async => opened.add([executable, ...arguments]),
+    );
+
+    test('opens the app installed beside it, passing on its options', () async {
+      expect(await bareTypki(['--library', '/tmp/cards', '--fake-anki']), exitOk);
+      expect(opened, [
+        [app.path, '--library', '/tmp/cards', '--fake-anki'],
+      ]);
+    });
+
+    test('prints its usage when no app is installed', () async {
+      final missing = '${temporary.path}/nothing/$appExecutableName';
+      expect(await bareTypki([], appPath: missing), exitUsage);
+      expect(opened, isEmpty);
+    });
+
+    test('--help prints the usage instead of opening the app', () async {
+      expect(await bareTypki(['--help']), exitOk);
+      expect(opened, isEmpty);
+    });
+  });
 }

@@ -3,6 +3,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
@@ -18,9 +19,28 @@ import 'card_adder.dart';
 import 'card_request.dart';
 import 'workspace.dart';
 
-/// Runs the command line on [arguments] and returns the exit code.
-Future<int> runTypki(List<String> arguments, Console console) async {
-  final runner = TypkiRunner(console);
+/// The app's executable, which the installer puts beside this command.
+const appExecutableName = 'typki-app';
+
+/// Starts the app at [executable] with [arguments], without waiting for it.
+typedef AppOpener = Future<void> Function(String executable, List<String> arguments);
+
+Future<void> openDetached(String executable, List<String> arguments) =>
+    Process.start(executable, arguments, mode: ProcessStartMode.detached);
+
+/// Where the installed app is: beside the running `typki`.
+String installedAppPath() =>
+    File(Platform.resolvedExecutable).parent.uri.resolve(appExecutableName).toFilePath();
+
+/// Runs the command line on [arguments] and returns the exit code. With no
+/// command, it opens the app if one is installed beside it.
+Future<int> runTypki(
+  List<String> arguments,
+  Console console, {
+  String? appPath,
+  AppOpener openApp = openDetached,
+}) async {
+  final runner = TypkiRunner(console, appPath: appPath ?? installedAppPath(), openApp: openApp);
   try {
     return await runner.run(arguments) ?? exitOk;
   } on UsageException catch (error) {
@@ -42,7 +62,7 @@ void _addFormatOption(ArgParser parser) => parser.addOption(
 );
 
 class TypkiRunner extends CommandRunner<int> {
-  TypkiRunner(this.console)
+  TypkiRunner(this.console, {required this.appPath, required this.openApp})
     : super('typki', 'Write Anki flashcards in Typst.', usageLineLength: 80) {
     argParser
       ..addFlag('version', negatable: false, help: 'print the Typki and Typst versions')
@@ -58,6 +78,8 @@ class TypkiRunner extends CommandRunner<int> {
   }
 
   final Console console;
+  final String appPath;
+  final AppOpener openApp;
 
   @override
   String get usageFooter =>
@@ -71,10 +93,23 @@ class TypkiRunner extends CommandRunner<int> {
     if (topLevelResults.command == null) {
       if (topLevelResults.flag('version')) return _printVersion();
       if (topLevelResults.flag('diagnose')) return _diagnose(topLevelResults);
+      if (!topLevelResults.flag('help') && File(appPath).existsSync()) {
+        return _openApp(topLevelResults);
+      }
       printUsage();
       return topLevelResults.flag('help') ? exitOk : exitUsage;
     }
     return super.runCommand(topLevelResults);
+  }
+
+  /// Opens the app with the library and Anki options given here.
+  Future<int> _openApp(ArgResults options) async {
+    await openApp(appPath, [
+      for (final name in ['library', 'anki-url'])
+        if (options.wasParsed(name)) ...['--$name', options.option(name)!],
+      if (options.flag('fake-anki')) '--fake-anki',
+    ]);
+    return exitOk;
   }
 
   Future<int> _printVersion() async {

@@ -9,29 +9,34 @@ If this seems useful to you, here's all the claudeslop for your agent to help yo
 
 ## Installing
 
-Typki has only been tested on Linux. You'll also need [Anki](https://apps.ankiweb.net) (the desktop app).
+Typki runs on Linux. You'll also need [Anki](https://apps.ankiweb.net) (the desktop app).
 
-Install Typki with:
+Install or update Typki with:
 
 ```sh
-curl -LsSf https://raw.githubusercontent.com/andrewblodgett/typki/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/andrewblodgett/typki/main/install.sh | sh
 ```
 
-This installs [uv](https://docs.astral.sh/uv/) if you don't have it (uv also fetches the Python version Typki needs), installs Typki, and adds it to your app launcher. Open Typki from the launcher like any other app, or run `typki` in a terminal.
+This installs the app, the `typki` command, and the version of [Typst](https://typst.app) Typki renders with, all in `~/.local/share/typki/app`, and adds Typki to your app launcher. If you use Claude Code, it also installs a skill so you can ask Claude for flashcards (see below). If you had the older Python version of Typki, the installer replaces it; your library, settings and cards carry over. Nothing needs root.
 
-To update, run the install command again. To uninstall, run `uv tool uninstall typki` and delete `~/.local/share/applications/typki.desktop`.
+To uninstall (your library and your cards in Anki stay):
 
-If you already have uv, `uv tool install git+https://github.com/andrewblodgett/typki` does the same thing; Typki adds itself to the launcher the first time you run it.
+```sh
+curl -fsSL https://raw.githubusercontent.com/andrewblodgett/typki/main/install.sh | sh -s -- --uninstall
+```
 
 ### For development
+
+Typki is a Flutter app. With [Flutter](https://docs.flutter.dev/get-started/install/linux) and its Linux build tools installed:
 
 ```sh
 git clone https://github.com/andrewblodgett/typki.git
 cd typki
-uv tool install --editable .
+tool/fetch_typst.sh
+flutter run -d linux
 ```
 
-Run `typki` once to add it to your launcher. An editable install runs the code in your clone directly, so changes take effect the next time you open Typki. If you change the dependencies, run `uv tool install --editable . --reinstall`. Run the tests with `uv run pytest`.
+`tool/fetch_typst.sh` downloads the pinned Typst into `.typst/`, where the app and the tests look for it. Run the tests with `flutter test`, and the command line with `dart run bin/typki.dart`. `tool/package.sh` builds the same package the installer downloads.
 
 ## Setting up
 
@@ -49,3 +54,12 @@ To keep the library somewhere else (for example a synced folder), run `typki --l
 **If cards look wrong.** `typki --diagnose` prints your header and how your most recent cards are stored in Anki, which is the first thing to look at (and to paste into a bug report).
 
 **Trying it without Anki.** `typki --fake-anki` runs against a temporary in-memory Anki, so you can try everything without touching your real collection.
+
+## Making cards with coding agents
+
+You can ask a coding agent to make flashcards for you ("make a flashcard for the spectral theorem"). Agents use the `typki` command: `typki agent-guide` prints everything an agent needs, including your templates, your header's notation and your decks, so the cards match the ones you write yourself.
+
+By default an agent drafts its cards rather than saving them. Drafts show up in the app's status bar as "cards to review": open one, fix what you like, then **Save** or **Discard**. Tell the agent to "add it directly" when you want it to skip the review.
+
+With Claude Code, the installer adds a skill that does this for you in any project. With other agents, tell them to run `typki agent-guide`.
+

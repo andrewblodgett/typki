@@ -216,6 +216,18 @@ Each stage ends with passing CI and a commit you can try.
 4. **Install and migrate.** `install.sh` from the release, installing both
    executables, the launcher entry and the Claude Code skill, reading the old
    Qt settings, and the README.
+   Done. `tool/package.sh` packs the app (renamed `typki-app`, so the command
+   can be `typki`), the command, the pinned Typst with its license, the icon
+   and the skill into `typki-linux-x64.tar.gz`. CI builds it on every push and
+   publishes it as the "latest" release from main, as the journal does. The
+   installer swaps the whole app folder at once, links `~/.local/bin/typki`,
+   writes the launcher entry under the app id `dev.typki.typki`, and copies the
+   skill when `~/.claude` exists. It uninstalls the Python version through uv
+   and removes its launcher entry. `--uninstall` removes everything it
+   installed and leaves the library, settings and drafts. `typki` with no
+   command opens the app beside it, passing on `--library`, `--anki-url` and
+   `--fake-anki`. Since the release comes from main, the one-line install
+   works once this branch is merged.
 5. **Frosted glass.** The journal's runner code, the Cosmic Glass theme, and the
    frost strength slider (50% to 95% opaque, default 78%).
 6. **Cutover.** Delete the Python code, `pyproject.toml` and `uv.lock`.
