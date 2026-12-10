@@ -31,6 +31,25 @@ CI matches the journal's: format with line length 100, `flutter analyze`,
 `flutter test`, then a Linux release build uploaded to the "latest" release that
 `install.sh` downloads.
 
+## What stage 0 found
+
+- **The CLI makes the same cards.** For the same source and header, `typst
+  compile` 0.15.0 writes an SVG byte-for-byte identical to the Python
+  package's.
+- **It is fast.** One compile, process start included, takes about 11 ms, so a
+  process per compile needs no workarounds, even for re-rendering a whole deck.
+- **Pages and errors.** `--pages 1` keeps the first page, as the Python app
+  does. `--diagnostic-format short` gives one line per message
+  (`<stdin>:17:4: error: expected expression`), which is easy to parse.
+- **flutter_svg draws cards correctly.** It handles glyphs drawn with `<use>`,
+  boxes, fractions and translucent colors, and matches librsvg's rendering of
+  the same card. Unlike Qt it reads `#rrggbbaa` colors itself, so
+  `svg_for_display`'s alpha workaround is not ported; the theme's ink goes in
+  through `SvgTheme(currentColor: ...)`.
+- **Both programs build.** `flutter build linux` and `dart compile exe
+  bin/typki.dart` both succeed, and the command finds the Typst binary installed
+  beside it.
+
 ## Making cards from coding agents
 
 You should be able to tell any coding agent "make a flashcard for this" and

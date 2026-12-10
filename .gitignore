@@ -13,3 +13,13 @@ wheels/
 spike/.package-cache/
 spike/out/
 .cache/
+
+# Flutter and Dart
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+/coverage/
+*.iml
+
+# The pinned Typst CLI, downloaded by tool/fetch_typst.sh
+/.typst/

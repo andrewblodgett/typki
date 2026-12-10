@@ -1,0 +1,49 @@
+# Checks every push and pull request: format, analysis and tests for the
+# Flutter port, then builds the Linux app and the `typki` command.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.50.2
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - name: Fetch the pinned Typst CLI
+        run: tool/fetch_typst.sh
+      - name: Format
+        run: dart format --output=none --set-exit-if-changed -l 100 lib test bin
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+
+  linux:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libwayland-dev
+      - run: flutter build linux --release
+      - name: Build the typki command
+        run: dart compile exe bin/typki.dart -o build/cli/typki
