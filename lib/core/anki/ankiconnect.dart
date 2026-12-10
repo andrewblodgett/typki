@@ -66,8 +66,13 @@ class AnkiConnectGateway implements AnkiGateway {
     final client = HttpClient()..connectionTimeout = timeout;
     try {
       final request = await client.postUrl(Uri.parse(url));
+      final body = utf8.encode(payload);
+      // AnkiConnect reads exactly Content-Length bytes. Without the length,
+      // Dart sends the body chunked, AnkiConnect sees an empty request and
+      // answers with its plain-text greeting instead of JSON.
       request.headers.contentType = ContentType.json;
-      request.add(utf8.encode(payload));
+      request.contentLength = body.length;
+      request.add(body);
       final response = await request.close().timeout(timeout);
       return await response.transform(utf8.decoder).join().timeout(timeout);
     } finally {

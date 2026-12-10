@@ -421,6 +421,9 @@ bool searchPatternMatches(String pattern, String text) {
   return RegExp(regex.toString(), caseSensitive: false, dotAll: true).hasMatch(text);
 }
 
+/// What AnkiConnect answers a request it could not read, as plain text.
+const ankiConnectGreeting = 'AnkiConnect v.6';
+
 /// A [FakeAnki] served over HTTP on a free local port.
 class FakeAnkiConnect {
   FakeAnkiConnect._(this.anki, this._server);
@@ -438,7 +441,15 @@ class FakeAnkiConnect {
   String get url => 'http://127.0.0.1:${_server.port}';
 
   Future<void> _respond(HttpRequest request) async {
-    final payload = jsonDecode(await utf8.decoder.bind(request).join()) as Map<String, Object?>;
+    final text = await utf8.decoder.bind(request).join();
+    // Like the real add-on, read only a body whose length was given: a chunked
+    // one counts as no request at all, answered with the greeting.
+    if (request.contentLength < 0 || text.isEmpty) {
+      request.response.write(ankiConnectGreeting);
+      await request.response.close();
+      return;
+    }
+    final payload = jsonDecode(text) as Map<String, Object?>;
     Map<String, Object?> reply;
     try {
       final result = anki.handle(
