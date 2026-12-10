@@ -68,6 +68,25 @@ class TypstCli {
     }
   }
 
+  /// Evaluates a Typst [expression] and returns its value as JSON, or null
+  /// when it fails.
+  Future<String?> evalJson(String expression) async {
+    try {
+      final result = await Process.run(executable, [
+        '--color',
+        'never',
+        'eval',
+        expression,
+        '--format',
+        'json',
+        '--ignore-system-fonts',
+      ], workingDirectory: Directory.systemTemp.path);
+      return result.exitCode == 0 ? result.stdout as String : null;
+    } on ProcessException {
+      return null;
+    }
+  }
+
   /// Compiles [source] and returns its first page as SVG. Files the source
   /// reads are looked up under [root]; only the fonts in [fontDirectories] and
   /// Typst's own embedded fonts are used, never the system's, so a card renders

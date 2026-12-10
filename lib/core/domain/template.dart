@@ -6,7 +6,9 @@ library;
 /// A spot the writer still has to fill in, like `«term»`.
 final placeholderPattern = RegExp(r'«[^«»\n]*»');
 
-final _letDefinition = RegExp(
+/// A `#let` definition at the start of a line: its indent, its name, and its
+/// parameter list when it defines a function.
+final letDefinition = RegExp(
   r'^([ \t]*)#let\s+([\p{L}_][\p{L}\p{M}\p{N}_-]*)(?:\(([^()]*)\))?\s*=',
   multiLine: true,
   unicode: true,
@@ -51,7 +53,7 @@ bool _isCapitalized(String name) {
 /// with a capital letter, in order, the first definition of a name winning.
 List<Template> templatesFromHeader(String header) {
   final templates = <String, Template>{};
-  for (final match in _letDefinition.allMatches(header)) {
+  for (final match in letDefinition.allMatches(header)) {
     final indent = match.group(1)!;
     final name = match.group(2)!;
     final parameters = match.group(3);
