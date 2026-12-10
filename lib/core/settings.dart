@@ -1,0 +1,67 @@
+/// Where the library lives. Until the Flutter app has its own settings file
+/// (stage 4), the library path is read from the Qt app's settings, so the
+/// command line and both apps agree on one library.
+library;
+
+import 'dart:io';
+
+const libraryPathSetting = 'library_path';
+
+String homeDirectory([Map<String, String>? environment]) =>
+    (environment ?? Platform.environment)['HOME'] ?? '/';
+
+/// The default library, `~/typki-library`.
+Directory defaultLibrary([Map<String, String>? environment]) =>
+    Directory('${homeDirectory(environment)}/typki-library');
+
+/// The file Qt kept Typki's settings in, `~/.config/typki/typki.conf`.
+File qtSettingsFile([Map<String, String>? environment]) {
+  final env = environment ?? Platform.environment;
+  final configHome = env['XDG_CONFIG_HOME'] ?? '${homeDirectory(env)}/.config';
+  return File('$configHome/typki/typki.conf');
+}
+
+/// Reads the `[General]` keys of a Qt INI settings file. Only plain string
+/// values are understood, which is all Typki ever stored there; Qt wraps a
+/// string in quotes when it holds a comma and escapes quotes and backslashes.
+Map<String, String> parseQtSettings(String text) {
+  final values = <String, String>{};
+  var section = '';
+  for (final rawLine in text.split('\n')) {
+    final line = rawLine.trim();
+    if (line.isEmpty || line.startsWith(';') || line.startsWith('#')) continue;
+    if (line.startsWith('[') && line.endsWith(']')) {
+      section = line.substring(1, line.length - 1);
+      continue;
+    }
+    final equals = line.indexOf('=');
+    if (section != 'General' || equals < 0) continue;
+    values[line.substring(0, equals).trim()] = _unquote(line.substring(equals + 1).trim());
+  }
+  return values;
+}
+
+String _unquote(String value) {
+  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+    value = value.substring(1, value.length - 1);
+  }
+  return value.replaceAllMapped(RegExp(r'\\(.)'), (match) => match[1]!);
+}
+
+/// The library to use: the one asked for, else the one the Qt app remembered,
+/// else the default.
+Directory resolveLibrary({String? requested, Map<String, String>? environment}) {
+  if (requested != null) return Directory(_expandHome(requested, environment)).absolute;
+  final settings = qtSettingsFile(environment);
+  if (settings.existsSync()) {
+    final stored = parseQtSettings(settings.readAsStringSync())[libraryPathSetting];
+    if (stored != null && stored.isNotEmpty) return Directory(stored);
+  }
+  return defaultLibrary(environment);
+}
+
+String _expandHome(String path, Map<String, String>? environment) {
+  if (path == '~') return homeDirectory(environment);
+  if (path.startsWith('~/')) return '${homeDirectory(environment)}${path.substring(1)}';
+  return path;
+}

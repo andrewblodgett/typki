@@ -173,6 +173,9 @@ Each stage ends with passing CI and a commit you can try.
 1. **Core in Dart.** Port everything under `lib/core/`, with the pytest suite
    ported alongside it. There is no UI yet, but `--diagnose` works, which shows
    the whole Anki and render path running end to end.
+   Done: the command finds the library the way the Qt app did (`--library`,
+   then `library_path` in `typki.conf`, then `~/typki-library`) but never
+   writes settings, since agents run it and should not move the library.
 2. **The command line for agents.** `bin/typki.dart` with `add` (including
    `--check`, `--draft` and `--json`), `decks`, `templates` and
    `agent-guide`, tested against the fake AnkiConnect. Agents can make cards
