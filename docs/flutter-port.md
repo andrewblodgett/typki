@@ -24,11 +24,75 @@ same way it does now.
 | `lib/platform/` | Talks to the Linux runner: window state and frosted glass. |
 | `lib/ui/` | Widgets, theme and look, app state. |
 | `linux/runner/` | The GTK runner, with `frost.cc` and `window_channel.cc` taken from the journal. |
+| `bin/typki.dart` | The command-line tool for agents and scripts (see below). Pure Dart, built with `dart compile exe`. |
 | `test/` | The ported pytest suite, plus widget tests. |
 
 CI matches the journal's: format with line length 100, `flutter analyze`,
 `flutter test`, then a Linux release build uploaded to the "latest" release that
 `install.sh` downloads.
+
+## Making cards from coding agents
+
+You should be able to tell any coding agent "make a flashcard for this" and
+have it just work. Agents work through a shell, so Typki gets a command line
+built on the same `lib/core` code as the app.
+
+**Two executables.** A Flutter Linux binary starts GTK before any Dart runs, so
+it can't serve as a command-line tool in a terminal with no display. The
+command line is therefore a separate pure-Dart program, `bin/typki.dart`, built
+with `dart compile exe`. This is why `lib/core` must never import Flutter.
+`install.sh` puts it at `~/.local/bin/typki`. Running `typki` with no
+subcommand opens the app, and the flags `--library`, `--anki-url`,
+`--fake-anki` and `--diagnose` behave as they do today.
+
+**Commands.**
+
+| Command | What it does |
+| --- | --- |
+| `typki add` | Renders a card with your header and saves it to Anki. If Anki is closed, it queues the card in the app's outbox. |
+| `typki add --draft` | Renders the card and leaves it for your review in the app instead of saving it. |
+| `typki add --check` | Renders only, saves nothing, and reports errors. Lets an agent iterate on its Typst. |
+| `typki decks` | Lists your decks. |
+| `typki templates` | Lists your header's templates, each with its call shape, e.g. `#Theorem[«name»][«statement»]`. |
+| `typki agent-guide` | Prints the instructions for agents (below). |
+
+`typki add` takes `--front`, `--back`, `--deck`, `--tags` and `--template`.
+Shell quoting fights with Typst (`$`, `\`, `"`), so it also reads a JSON card,
+or a list of cards, from stdin with `--json`. The guide teaches agents to send
+JSON through a heredoc with a quoted delimiter. Each card is rendered before
+anything is saved. If a side fails to compile, that card is not saved, and the
+errors are printed with line and column numbers inside that side, the same
+messages the app shows under its editors. The exit code is nonzero. With
+`--format json` the result (note id, queued or drafted, or errors) is
+machine-readable. A template adds its tag, exactly as choosing it in the app
+does, so the app recognizes the card's template when you open it later.
+
+**Drafts for review.** `--draft` writes the card into a review folder beside
+the outbox. The app watches that folder. A status bar button reads "3 cards to
+review" and opens each card in Capture, where you edit it and save it or
+discard it. That makes the guide's rule simple: save directly unless you asked
+to check the cards first, or the agent is unsure about the content.
+
+**The agent guide.** `typki agent-guide` prints instructions built from your
+setup at that moment, so they are always current:
+
+- the commands and the JSON format, with one worked example;
+- your templates and the macros in `header.typ`, so agents use your
+  notation (your `RRR` rather than `bb(R)`, for example);
+- your decks, when Anki is reachable;
+- how you like cards written: one idea per card, Typst math rather than LaTeX
+  (`$x^2$`, `frac(a, b)`, `RR`), and check first with `--check`;
+- when to use `--draft`, and to ask you for the deck when none is obvious.
+
+`typki --help` points to it, so an agent that has never heard of Typki finds it
+on its own.
+
+**The Claude Code skill.** `install.sh` also writes
+`~/.claude/skills/typki/SKILL.md`. Its description tells Claude Code to use it
+when you ask for a flashcard, an Anki card, or to remember something for later
+review, in any project. The skill itself stays short: it says to run
+`typki agent-guide` and follow it. The real instructions then always match your
+installed version and your header. Uninstalling removes the skill too.
 
 ## What must not change
 
@@ -79,20 +143,29 @@ proves the new pipeline on your real cards.
 Each stage ends with passing CI and a commit you can try.
 
 0. **Toolchain and a spike.** Set up the Flutter project, CI and the pinned
-   Typst CLI. Measure how long one CLI compile takes, and check that the chosen
+   Typst CLI, and check that `bin/typki.dart` compiles with `dart compile exe`
+   next to the Flutter build. Measure how long one CLI compile takes, and check that the chosen
    way of showing SVGs draws a real card correctly (glyphs, clip paths,
    transparent colors).
 1. **Core in Dart.** Port everything under `lib/core/`, with the pytest suite
    ported alongside it. There is no UI yet, but `--diagnose` works, which shows
    the whole Anki and render path running end to end.
-2. **The app.** Shell, themes, Capture, Browse and Global, setup, the editor,
-   the save queue and background re-rendering. At the end of this stage Typki in
-   Flutter does everything the Qt version does.
-3. **Install and migrate.** `install.sh` from the release, the launcher entry,
-   reading the old Qt settings, and the README.
-4. **Frosted glass.** The journal's runner code, the Cosmic Glass theme, and the
+2. **The command line for agents.** `bin/typki.dart` with `add` (including
+   `--check`, `--draft` and `--json`), `decks`, `templates` and
+   `agent-guide`, tested against the fake AnkiConnect. Agents can make cards
+   from here on, even before the Flutter app exists, because the Qt app reads
+   the same library and Anki. Only reviewing `--draft` cards waits for stage 3,
+   since the Qt app has no review button.
+3. **The app.** Shell, themes, Capture, Browse and Global, setup, the editor,
+   the save queue, background re-rendering, and the review button for agent
+   drafts. At the end of this stage Typki in Flutter does everything the Qt
+   version does.
+4. **Install and migrate.** `install.sh` from the release, installing both
+   executables, the launcher entry and the Claude Code skill, reading the old
+   Qt settings, and the README.
+5. **Frosted glass.** The journal's runner code, the Cosmic Glass theme, and the
    frost strength slider (50% to 95% opaque, default 78%).
-5. **Cutover.** Delete the Python code, `pyproject.toml` and `uv.lock`.
+6. **Cutover.** Delete the Python code, `pyproject.toml` and `uv.lock`.
 
 ## Risks
 
