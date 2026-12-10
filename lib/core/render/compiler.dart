@@ -2,10 +2,10 @@
 /// together into an SVG, or the reasons it could not be.
 library;
 
-import 'dart:async';
 import 'dart:io';
 
 import '../domain/preamble.dart';
+import '../serial_queue.dart';
 import 'diagnostics.dart';
 import 'plain_text.dart';
 import 'svg_postprocess.dart';
@@ -66,15 +66,12 @@ class Renderer {
   final List<Directory> fontDirectories;
   final String rendererVersion;
 
-  /// The compile running now, so compiles run one at a time, as they did in
-  /// the Python app: a deck re-render never starves the live preview of CPU.
-  Future<void> _previous = Future.value();
+  /// Compiles run one at a time, as they did in the Python app: a deck
+  /// re-render never starves the live preview of CPU.
+  final _compiles = SerialQueue();
 
-  Future<SideRender> renderSide(String source, Preamble preamble) {
-    final result = _previous.then((_) => _render(source, preamble));
-    _previous = result.then((_) {}, onError: (_) {});
-    return result;
-  }
+  Future<SideRender> renderSide(String source, Preamble preamble) =>
+      _compiles.run(() => _render(source, preamble));
 
   Future<SideRender> _render(String source, Preamble preamble) async {
     final plainText = plainTextFromSource(source);
