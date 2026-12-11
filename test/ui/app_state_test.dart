@@ -523,6 +523,34 @@ void main() {
       expect(harness.notes, isEmpty);
     });
 
+    test('discarding a draft with more waiting sends nothing to Anki', () async {
+      app.review
+        ..put(agentDraft('unwanted'))
+        ..put(agentDraft('next draft'));
+      app.openReview();
+      final discarded = app.capture.front.text;
+      await eventually(() => app.capture.lastRenderOk);
+      app.capture.discardReview();
+      expect(app.capture.reviewing, isTrue);
+      expect(app.capture.front.text, isNot(discarded));
+      await pause();
+      expect(harness.notes, isEmpty);
+    });
+
+    test('a saved draft is sent once, not again when the next one opens', () async {
+      app.review
+        ..put(agentDraft('first draft'))
+        ..put(agentDraft('second draft'));
+      app.openReview();
+      final first = app.capture.front.text;
+      await eventually(() => app.capture.lastRenderOk);
+      app.newCard();
+      await eventually(() => harness.notes.isNotEmpty);
+      await pause();
+      expect(harness.notes, hasLength(1));
+      expect(notesWithFront(harness, first), hasLength(1));
+    });
+
     test('a draft under review is still under review after a restart', () async {
       app.review.put(agentDraft('reviewed later'));
       app

@@ -309,12 +309,14 @@ class AppState extends ChangeNotifier {
   }
 
   /// After a reviewed card is saved or discarded: the next one, or a new card.
+  /// The reviewed card has already been sent or thrown away, so the next one
+  /// replaces it without saving it again.
   void _afterReview() {
     final next = review.drafts().where((draft) => draft.sourceId != capture.sourceId);
     if (next.isEmpty) {
       capture.startBlankCard();
     } else {
-      capture.openForReview(next.first);
+      capture.openForReview(next.first, discardCurrent: true);
     }
     notifyListeners();
   }
