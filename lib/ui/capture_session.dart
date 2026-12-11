@@ -109,6 +109,9 @@ class CaptureSession extends ChangeNotifier {
   /// Whether the last render of this card compiled.
   bool get lastRenderOk => _lastRenderOk;
   void Function()? _leaveAction;
+
+  /// Called if the card waiting to be left turns out not to compile.
+  void Function()? _onLeaveRefused;
   bool _restoring = false;
   late final Coalescer<CardRender> _render;
   late final Debouncer _renderTimer;
@@ -201,6 +204,7 @@ class CaptureSession extends ChangeNotifier {
 
   void _showDraft(CardDraft draft, {required bool saved, bool review = false}) {
     _leaveAction = null;
+    _onLeaveRefused = null;
     _restoring = true;
     try {
       deck.text = draft.deckName;
@@ -287,8 +291,19 @@ class CaptureSession extends ChangeNotifier {
     onShown?.call();
   });
 
-  void openForReview(CardDraft draft) =>
-      _leaveCardThen(() => _showDraft(draft, saved: false, review: true));
+  /// Shows [draft] for review once this card is saved. If this card cannot
+  /// be saved (it is unfinished or does not compile), it stays, and
+  /// [onRefused] is called. With [discardCurrent], this card is dropped
+  /// instead of saved.
+  void openForReview(CardDraft draft, {void Function()? onRefused, bool discardCurrent = false}) {
+    void show() => _showDraft(draft, saved: false, review: true);
+    if (discardCurrent) {
+      _autosaveTimer.stop();
+      show();
+    } else {
+      _leaveCardThen(show, onRefused: onRefused);
+    }
+  }
 
   void discardIfShowing(int deletedNoteId) {
     if (noteId == deletedNoteId) {
@@ -300,13 +315,18 @@ class CaptureSession extends ChangeNotifier {
   /// Runs [action] once this card is saved or may be left. A card that has
   /// changed since its last render is rendered first, so a compile error
   /// keeps it on screen instead of losing it.
-  void _leaveCardThen(void Function() action) {
-    if (!canLeaveCard()) return;
+  /// [onRefused] is called when the card has to stay.
+  void _leaveCardThen(void Function() action, {void Function()? onRefused}) {
+    if (!canLeaveCard()) {
+      onRefused?.call();
+      return;
+    }
     if (_lastRenderOk || !isSavable) {
       _finishLeaving(action);
       return;
     }
     _leaveAction = action;
+    _onLeaveRefused = onRefused;
     _renderTimer.stop();
     requestRender();
   }
@@ -387,18 +407,20 @@ class CaptureSession extends ChangeNotifier {
     if (_renderingSources != (front.text, back.text)) return;
     _lastRenderOk = cardRender.ok;
     final leaveAction = _leaveAction;
-    _leaveAction = null;
+    final onRefused = _onLeaveRefused;
+    _leaveAction = _onLeaveRefused = null;
     if (leaveAction == null) {
       _scheduleAutosave();
     } else if (cardRender.ok) {
       _finishLeaving(leaveAction);
     } else {
       (cardRender.front.ok ? backFocus : frontFocus).requestFocus();
+      onRefused?.call();
     }
   }
 
   void _onRenderCrashed(Object error) {
-    _leaveAction = null;
+    _leaveAction = _onLeaveRefused = null;
     frontMessage = FieldMessage.problem('$error');
     notifyListeners();
   }

@@ -532,6 +532,39 @@ void main() {
       expect(restarted.capture.reviewing, isTrue);
       expect(restarted.capture.front.text, 'reviewed later');
     });
+
+    test('an unfinished card asks before it is thrown away for review', () async {
+      app.review.put(agentDraft('waiting'));
+      typeCard(app, 'Real Analysis', 'half written');
+      var asked = 0;
+      app.openReview(onRefused: () => asked++);
+      expect(asked, 1);
+      expect(app.capture.front.text, 'half written');
+      app.openReview(discardCurrent: true);
+      expect(app.capture.reviewing, isTrue);
+      expect(app.capture.front.text, 'waiting');
+      await pause();
+      expect(harness.notes, isEmpty);
+    });
+
+    test('a card that does not compile asks too, once it has been rendered', () async {
+      app.review.put(agentDraft('waiting'));
+      typeCard(app, 'Real Analysis', r'$ nope $', 'back');
+      var asked = 0;
+      app.openReview(onRefused: () => asked++);
+      await eventually(() => asked == 1);
+      expect(app.capture.front.text, r'$ nope $');
+    });
+
+    test('a finished card is saved, and review opens without asking', () async {
+      app.review.put(agentDraft('waiting'));
+      typeCard(app, 'Real Analysis', 'finished', 'answer');
+      var asked = 0;
+      app.openReview(onRefused: () => asked++);
+      await eventually(() => app.capture.reviewing);
+      await eventually(() => notesWithFront(harness, 'finished').length == 1);
+      expect(asked, 0);
+    });
   });
 
   test('choosing a theme is remembered', () async {

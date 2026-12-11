@@ -298,12 +298,14 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  /// Shows the oldest card an agent drafted, for review.
-  void openReview() {
+  /// Shows the oldest card an agent drafted, for review. If the card being
+  /// written cannot be saved, it stays and [onRefused] is called; with
+  /// [discardCurrent] it is dropped instead.
+  void openReview({void Function()? onRefused, bool discardCurrent = false}) {
     final drafts = review.drafts();
     if (drafts.isEmpty) return;
     showPage(AppPage.capture);
-    capture.openForReview(drafts.first);
+    capture.openForReview(drafts.first, onRefused: onRefused, discardCurrent: discardCurrent);
   }
 
   /// After a reviewed card is saved or discarded: the next one, or a new card.

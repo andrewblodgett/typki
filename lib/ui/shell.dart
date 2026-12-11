@@ -259,6 +259,23 @@ class _StatusBar extends StatelessWidget {
 
   final AppState app;
 
+  /// Opens the drafts for review. A card being written that cannot be saved
+  /// yet would be lost, so that needs a yes first.
+  void _openReview(BuildContext context) => app.openReview(
+    onRefused: () async {
+      final answer = await ask(
+        context,
+        title: 'Discard this card?',
+        detail:
+            "The card you're writing can't be saved yet, so reviewing now "
+            'throws it away.',
+        answers: const ['Discard and review', 'Keep writing'],
+        defaultAnswer: 1,
+      );
+      if (answer == 0) app.openReview(discardCurrent: true);
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
@@ -276,7 +293,7 @@ class _StatusBar extends StatelessWidget {
               kind: ButtonKind.flat,
               color: look.theme.accent,
               canFocus: false,
-              onTap: app.openReview,
+              onTap: () => _openReview(context),
             ),
           if (rejected > 0)
             Padding(
