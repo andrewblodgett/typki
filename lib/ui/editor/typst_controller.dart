@@ -3,6 +3,7 @@
 /// caret.
 library;
 
+import 'package:cosmic_kit/cosmic_kit.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/domain/template.dart';
@@ -10,7 +11,7 @@ import '../../core/render/diagnostics.dart';
 import '../../core/typst_syntax/editing.dart';
 import '../../core/typst_syntax/highlight.dart';
 import '../../core/typst_syntax/lexer.dart';
-import '../themes.dart';
+import '../code_colors.dart';
 
 const _brackets = {'(': ')', '[': ']', '{': '}'};
 final _closers = {for (final MapEntry(:key, :value) in _brackets.entries) value: key};
@@ -18,47 +19,40 @@ final _closers = {for (final MapEntry(:key, :value) in _brackets.entries) value:
 /// How far to look for a matching bracket, so a huge header stays fast.
 const bracketScanLimit = 20000;
 
-/// The style a token kind adds, as Qt's highlighter had it.
-TextStyle kindStyle(Kind kind, TypkiTheme theme) => switch (kind) {
-  Kind.comment => TextStyle(color: theme.comment, fontStyle: FontStyle.italic),
-  Kind.keyword ||
-  Kind.escape ||
-  Kind.shorthand ||
-  Kind.mathOperator => TextStyle(color: theme.keyword),
-  Kind.function || Kind.variable => TextStyle(color: theme.function),
-  Kind.string || Kind.raw => TextStyle(color: theme.string),
-  Kind.number || Kind.label || Kind.reference => TextStyle(color: theme.number),
-  Kind.link => TextStyle(color: theme.function, decoration: TextDecoration.underline),
-  Kind.listMarker => TextStyle(color: theme.keyword, fontWeight: FontWeight.bold),
-  Kind.delimiter => TextStyle(color: theme.comment),
-  Kind.heading => TextStyle(color: theme.heading, fontWeight: FontWeight.bold),
-  Kind.strong => const TextStyle(fontWeight: FontWeight.bold),
-  Kind.emph => const TextStyle(fontStyle: FontStyle.italic),
-  Kind.mathDelimiter => TextStyle(color: theme.math, fontWeight: FontWeight.bold),
-  Kind.mathText => TextStyle(color: theme.math),
-  Kind.mathSymbol => TextStyle(color: theme.heading),
-};
+/// The style a token kind adds in [look].
+TextStyle kindStyle(Kind kind, Look look) {
+  final code = look.colors.isDark ? CodeColors.onDark : CodeColors.onLight;
+  return switch (kind) {
+    Kind.comment => TextStyle(color: look.colors.detail, fontStyle: FontStyle.italic),
+    Kind.keyword ||
+    Kind.escape ||
+    Kind.shorthand ||
+    Kind.mathOperator => TextStyle(color: code.keyword),
+    Kind.function || Kind.variable => TextStyle(color: code.function),
+    Kind.string || Kind.raw => TextStyle(color: code.string),
+    Kind.number || Kind.label || Kind.reference => TextStyle(color: code.number),
+    Kind.link => TextStyle(color: code.function, decoration: TextDecoration.underline),
+    Kind.listMarker => TextStyle(color: code.keyword, fontWeight: FontWeight.bold),
+    Kind.delimiter => TextStyle(color: look.colors.detail),
+    Kind.heading => TextStyle(color: code.heading, fontWeight: FontWeight.bold),
+    Kind.strong => const TextStyle(fontWeight: FontWeight.bold),
+    Kind.emph => const TextStyle(fontStyle: FontStyle.italic),
+    Kind.mathDelimiter => TextStyle(color: code.math, fontWeight: FontWeight.bold),
+    Kind.mathText => TextStyle(color: code.math),
+    Kind.mathSymbol => TextStyle(color: code.heading),
+  };
+}
 
 /// A part of the text drawn with an extra style on top of its syntax color.
 typedef StyleOverlay = (int start, int end, TextStyle style);
 
 class TypstController extends TextEditingController {
-  TypstController({super.text, required this._theme}) {
+  TypstController({super.text}) {
     addListener(_findBrackets);
   }
 
-  TypkiTheme _theme;
   List<Diagnostic> _diagnostics = const [];
   (int, int)? _bracketPair;
-
-  TypkiTheme get theme => _theme;
-
-  set theme(TypkiTheme theme) {
-    if (theme == _theme) return;
-    _theme = theme;
-    _styleCache.clear();
-    notifyListeners();
-  }
 
   /// Underlines the compile errors and warnings that are in this text.
   set diagnostics(List<Diagnostic> diagnostics) {
@@ -70,13 +64,16 @@ class TypstController extends TextEditingController {
 
   final _styleCache = <(Kind, Set<Kind>), TextStyle>{};
 
-  TextStyle _styleFor(StyledRange range) =>
+  /// The look the cached styles are for.
+  Look? _cachedLook;
+
+  TextStyle _styleFor(StyledRange range, Look look) =>
       _styleCache.putIfAbsent((range.kind, range.enclosing), () {
         var style = const TextStyle();
         for (final enclosing in range.enclosing) {
-          style = style.merge(kindStyle(enclosing, _theme));
+          style = style.merge(kindStyle(enclosing, look));
         }
-        return style.merge(kindStyle(range.kind, _theme));
+        return style.merge(kindStyle(range.kind, look));
       });
 
   @override
@@ -85,6 +82,12 @@ class TypstController extends TextEditingController {
     TextStyle? style,
     required bool withComposing,
   }) {
+    final look = Look.of(context);
+    if (!identical(look, _cachedLook)) {
+      _cachedLook = look;
+      _styleCache.clear();
+    }
+    final colors = look.colors;
     final source = text;
     final overlays = <StyleOverlay>[
       for (final (start, end) in placeholderSpans(source))
@@ -92,8 +95,8 @@ class TypstController extends TextEditingController {
           start,
           end,
           TextStyle(
-            color: _theme.warning,
-            backgroundColor: _theme.warning.withValues(alpha: 48 / 255),
+            color: colors.warning,
+            backgroundColor: colors.warning.withValues(alpha: 48 / 255),
           ),
         ),
       for (final (start, end, severity) in _diagnosticSpans(source))
@@ -103,12 +106,12 @@ class TypstController extends TextEditingController {
           TextStyle(
             decoration: TextDecoration.underline,
             decorationStyle: TextDecorationStyle.wavy,
-            decorationColor: severity == Severity.error ? _theme.error : _theme.warning,
+            decorationColor: severity == Severity.error ? colors.error : colors.warning,
           ),
         ),
       if (_bracketPair case (final first, final second)) ...[
         for (final index in [first, second])
-          (index, index + 1, TextStyle(backgroundColor: _theme.accent.withValues(alpha: 70 / 255))),
+          (index, index + 1, TextStyle(backgroundColor: colors.accent.withValues(alpha: 70 / 255))),
       ],
       if (withComposing && value.isComposingRangeValid)
         (
@@ -117,11 +120,18 @@ class TypstController extends TextEditingController {
           const TextStyle(decoration: TextDecoration.underline),
         ),
     ];
-    return TextSpan(style: style, children: _spans(source, overlays));
+    return TextSpan(style: style, children: _spans(source, overlays, look));
   }
 
-  List<TextSpan> _spans(String source, List<StyleOverlay> overlays) {
+  List<TextSpan> _spans(String source, List<StyleOverlay> overlays, Look look) {
     final ranges = styledRanges(lex(source).tokens);
+    // Headings, strong and emphasized text lie under the tokens inside them,
+    // which come in order and never overlap.
+    final spanRanges = [
+      for (final range in ranges)
+        if (spanKinds.contains(range.kind)) range,
+    ];
+    final tokens = ranges.sublist(spanRanges.length);
     final boundaries = <int>{0, source.length};
     for (final range in ranges) {
       boundaries
@@ -135,16 +145,20 @@ class TypstController extends TextEditingController {
     }
     final points = boundaries.toList()..sort();
     final spans = <TextSpan>[];
-    var rangeIndex = 0;
+    var tokenIndex = 0;
     for (var index = 0; index + 1 < points.length; index++) {
       final (start, end) = (points[index], points[index + 1]);
       if (start == end) continue;
-      while (rangeIndex < ranges.length && ranges[rangeIndex].end <= start) {
-        rangeIndex++;
+      while (tokenIndex < tokens.length && tokens[tokenIndex].end <= start) {
+        tokenIndex++;
       }
       var style = const TextStyle();
-      if (rangeIndex < ranges.length && ranges[rangeIndex].start <= start) {
-        style = _styleFor(ranges[rangeIndex]);
+      if (tokenIndex < tokens.length && tokens[tokenIndex].start <= start) {
+        style = _styleFor(tokens[tokenIndex], look);
+      } else {
+        for (final range in spanRanges) {
+          if (range.start <= start && end <= range.end) style = style.merge(_styleFor(range, look));
+        }
       }
       for (final (overlayStart, overlayEnd, overlayStyle) in overlays) {
         if (overlayStart <= start && end <= overlayEnd) style = style.merge(overlayStyle);

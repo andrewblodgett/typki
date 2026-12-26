@@ -3,15 +3,14 @@
 /// menu deletes it, after asking.
 library;
 
+import 'package:cosmic_kit/cosmic_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/card_service.dart';
 import 'browse_session.dart';
 import 'capture_page.dart';
-import 'look.dart';
 import 'preview.dart';
-import 'widgets.dart';
 
 const thumbnailWidth = 320.0;
 const thumbnailHeight = 150.0;
@@ -180,7 +179,11 @@ class _BrowsePageState extends State<BrowsePage> {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(_session.summary, key: const ValueKey('summary'), style: look.muted),
+                  child: Text(
+                    _session.summary,
+                    key: const ValueKey('summary'),
+                    style: look.type.text.copyWith(color: look.colors.detail),
+                  ),
                 ),
               ],
             ),
@@ -212,7 +215,6 @@ class _BrowsePageState extends State<BrowsePage> {
 
   Widget _tile(int index) {
     final look = Look.of(context);
-    final theme = look.theme;
     final summary = _session.cards[index];
     final selected = index == _session.selected;
     return Clickable(
@@ -228,10 +230,10 @@ class _BrowsePageState extends State<BrowsePage> {
         margin: const EdgeInsets.all(5),
         padding: const EdgeInsets.all(tilePadding - 5),
         decoration: BoxDecoration(
-          color: selected || hovered ? theme.raised : look.surface,
-          borderRadius: BorderRadius.circular(12),
+          color: look.cardBackground,
+          borderRadius: BorderRadius.circular(look.corners.panel),
           border: Border.all(
-            color: selected ? theme.accent : (hovered ? theme.raised : look.surface),
+            color: selected ? look.colors.accent : (hovered ? look.colors.detail : clear),
           ),
         ),
         child: Column(
@@ -257,7 +259,9 @@ class _BrowsePageState extends State<BrowsePage> {
                   tileCaption(summary),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: selected ? look.ui : look.muted,
+                  style: selected
+                      ? look.type.text
+                      : look.type.text.copyWith(color: look.colors.detail),
                 ),
               ),
             ),

@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:args/args.dart';
+import 'package:cosmic_kit/cosmic_kit.dart';
 import 'package:flutter/widgets.dart';
 
 import 'core/anki/ankiconnect.dart';
@@ -18,12 +19,9 @@ import 'core/render/compiler.dart';
 import 'core/render/typst_cli.dart';
 import 'core/settings.dart';
 import 'core/typst_syntax/catalog.dart';
-import 'platform/window.dart';
 import 'ui/app.dart';
 import 'ui/app_state.dart';
-import 'ui/look.dart';
 import 'ui/shell.dart';
-import 'ui/themes.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,7 +32,13 @@ Future<void> main(List<String> arguments) async {
   final options = parser.parse(arguments);
 
   final settings = AppSettings.load(appSettingsFile(), qtSettings: qtSettingsFile());
-  final look = Look(findTheme(settings.theme));
+  final look = LookSettings.fromJson(settings.look);
+  final window = AppWindow();
+  final desktop = DesktopThemeWatcher.standard();
+  await CosmicApp.prepare(window: window, desktop: desktop, settings: look);
+  void showProblem(String message) =>
+      runApp(StartupProblem(message: message, look: look, window: window, desktop: desktop));
+
   if (options.option('library') case final requested?) {
     settings
       ..libraryPath = Directory(expandHome(requested)).absolute.path
@@ -44,11 +48,8 @@ Future<void> main(List<String> arguments) async {
   try {
     library.ensureLayout();
   } on FileSystemException catch (error) {
-    return runApp(
-      StartupProblem(
-        look: look,
-        message: 'Typki cannot use the library folder ${library.root.path}: ${error.message}',
-      ),
+    return showProblem(
+      'Typki cannot use the library folder ${library.root.path}: ${error.message}',
     );
   }
 
@@ -61,7 +62,7 @@ Future<void> main(List<String> arguments) async {
       fontDirectories: [library.fontsDirectory],
     );
   } on TypstMissingError catch (error) {
-    return runApp(StartupProblem(look: look, message: '$error'));
+    return showProblem('$error');
   }
 
   final fakeAnki = options.flag('fake-anki') ? await FakeAnkiConnect.start() : null;
@@ -73,8 +74,7 @@ Future<void> main(List<String> arguments) async {
     showSetup: fakeAnki == null ? null : false,
   )..start();
   unawaited(queryCatalog(typst).then((catalog) => app.catalog = catalog));
-  late final AppWindow window;
   // Closing the window from the desktop saves first, like Quit does.
-  window = AppWindow(onCloseRequested: () => quit(app, window));
-  runApp(TypkiApp(app: app, window: window));
+  window.onCloseRequested = () => quit(app, window);
+  runApp(TypkiApp(app: app, window: window, desktop: desktop));
 }

@@ -2,12 +2,11 @@
 /// to update it when it is too old. "Continue offline" (or Escape) skips it.
 library;
 
+import 'package:cosmic_kit/cosmic_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/anki/gateway.dart';
-import 'look.dart';
-import 'widgets.dart';
 
 const ankiConnectCode = '2055492159';
 const ankiDownloadSite = 'apps.ankiweb.net';
@@ -59,19 +58,16 @@ class _SetupPageState extends State<SetupPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Connect Typki to Anki',
-                  style: look.ui.copyWith(fontSize: 28, fontWeight: FontWeight.w600),
-                ),
+                Text('Connect Typki to Anki', style: look.type.pageTitle),
                 const SizedBox(height: 24),
                 for (final (index, step) in steps.indexed) ...[
-                  Text('${index + 1}.  $step', style: look.ui.copyWith(fontSize: 16)),
+                  Text('${index + 1}.  $step', style: look.type.text),
                   if (steps == installSteps && index == 1)
                     Padding(
                       padding: const EdgeInsets.only(left: 28, top: 10),
                       child: Row(
                         children: [
-                          Text(ankiConnectCode, style: look.code.copyWith(fontSize: 21)),
+                          Text(ankiConnectCode, style: look.type.code.copyWith(fontSize: 21)),
                           const SizedBox(width: 12),
                           Button(
                             _copied ? 'Copied' : 'Copy',
@@ -86,9 +82,12 @@ class _SetupPageState extends State<SetupPage> {
                   const SizedBox(height: 14),
                 ],
                 const SizedBox(height: 10),
-                Text(statusFor(widget.error), style: look.muted),
+                Text(
+                  statusFor(widget.error),
+                  style: look.type.text.copyWith(color: look.colors.detail),
+                ),
                 const SizedBox(height: 24),
-                Button('Continue offline', kind: ButtonKind.flat, onTap: widget.onDismiss),
+                Button('Continue offline', kind: ButtonKind.text, onTap: widget.onDismiss),
               ],
             ),
           ),

@@ -5,10 +5,10 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:cosmic_kit/cosmic_kit.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import 'look.dart';
 import 'widgets.dart';
 
 const cssPixelsPerPoint = 96 / 72;
@@ -70,7 +70,7 @@ class SvgSide extends StatelessWidget {
       svg,
       width: natural.width * shrink,
       height: natural.height * shrink,
-      theme: SvgTheme(currentColor: Look.of(context).theme.text),
+      theme: SvgTheme(currentColor: Look.of(context).colors.ink),
     );
   }
 }
@@ -92,7 +92,6 @@ class CardPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
-    final theme = look.theme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -101,8 +100,8 @@ class CardPreview extends StatelessWidget {
           trailing: [
             Button(
               'Phone width',
-              kind: ButtonKind.flat,
-              color: phone ? theme.accent : null,
+              kind: ButtonKind.text,
+              color: phone ? null : look.colors.detail,
               canFocus: false,
               onTap: () => onPhoneChanged(!phone),
             ),
@@ -128,8 +127,8 @@ class CardPreview extends StatelessWidget {
                       vertical: framePaddingY,
                     ),
                     decoration: BoxDecoration(
-                      color: look.surface,
-                      borderRadius: BorderRadius.circular(14),
+                      color: look.cardBackground,
+                      borderRadius: BorderRadius.circular(look.corners.panel),
                     ),
                     child: Column(
                       children: [
@@ -137,7 +136,7 @@ class CardPreview extends StatelessWidget {
                         Container(
                           height: 1,
                           margin: const EdgeInsets.symmetric(vertical: dividerMargin),
-                          color: theme.border,
+                          color: look.colors.rule,
                         ),
                         _side(back, contentWidth, 'back'),
                       ],

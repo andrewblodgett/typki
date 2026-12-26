@@ -22,9 +22,9 @@ same way it does now.
 | Folder | Contents |
 | --- | --- |
 | `lib/core/` | Pure Dart with no Flutter imports: Anki, domain, library, render, rerender, Typst syntax. Tested with plain `dart test`-style unit tests. |
-| `lib/platform/` | Talks to the Linux runner: window state and frosted glass. |
+| `packages/cosmic_kit/` | The look, widgets and window my desktop apps share, with the native code for frosted glass. |
 | `lib/ui/` | Widgets, theme and look, app state. |
-| `linux/runner/` | The GTK runner, with `frost.cc` and `window_channel.cc` taken from the journal. |
+| `linux/runner/` | Names the window for `cosmic_kit`'s runner. |
 | `bin/typki.dart` | The command-line tool for agents and scripts (see below). Pure Dart, built with `dart compile exe`. |
 | `test/` | The ported pytest suite, plus widget tests. |
 
@@ -244,6 +244,8 @@ Each stage ends with passing CI and a commit you can try.
    to 50%, 22% by default), which is one minus the stored opacity. Closing the
    window from the desktop now saves first, as Quit does, through the window
    channel's close request.
+   All of this has since moved to `cosmic_kit`, and the look now comes from
+   COSMIC's settings.
 6. **Cutover.** Delete the Python code, `pyproject.toml` and `uv.lock`.
    Done, along with the pytest suite (ported in earlier stages) and the
    stage 0 spike. The compatibility contract above still holds: the installer

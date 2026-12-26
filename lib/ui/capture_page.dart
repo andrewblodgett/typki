@@ -2,13 +2,13 @@
 /// and the card's preview.
 library;
 
+import 'package:cosmic_kit/cosmic_kit.dart';
 import 'package:flutter/widgets.dart';
 
 import 'capture_session.dart';
 import 'editor/editor_field.dart';
 import 'editor/typst_controller.dart';
 import 'editor/typst_editor.dart';
-import 'look.dart';
 import 'preview.dart';
 import 'widgets.dart';
 
@@ -139,15 +139,15 @@ class _Toolbar extends StatelessWidget {
                 key: const ValueKey('save-status'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: look.ui.copyWith(
-                  color: session.saveStatusIsError ? look.theme.error : look.theme.muted,
+                style: look.type.text.copyWith(
+                  color: session.saveStatusIsError ? look.colors.error : look.colors.detail,
                 ),
               ),
             ),
           ),
         ),
         if (session.reviewing) ...[
-          Button('Discard', kind: ButtonKind.flat, canFocus: false, onTap: session.discardReview),
+          Button('Discard', kind: ButtonKind.text, canFocus: false, onTap: session.discardReview),
           const SizedBox(width: 8),
           Button('Save', kind: ButtonKind.primary, canFocus: false, onTap: session.approveReview),
         ] else
@@ -194,18 +194,23 @@ class TemplateButton extends StatelessWidget {
     return Clickable(
       onTap: () => open(context, session),
       builder: (context, hovered, focused) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        constraints: BoxConstraints(minHeight: look.controlHeight),
+        padding: const EdgeInsets.only(left: 12, right: 8),
         decoration: BoxDecoration(
-          color: hovered ? look.theme.raised : look.surface,
-          borderRadius: BorderRadius.circular(panelRadius),
-          border: Border.all(color: focused ? look.theme.accent : look.surface),
+          color: hovered ? look.colors.buttonHover : look.colors.button,
+          borderRadius: BorderRadius.circular(look.corners.button),
+          border: Border.all(color: focused ? look.colors.accentText : clear),
         ),
         child: Row(
           children: [
             Expanded(
-              child: Text(session.template.title, overflow: TextOverflow.ellipsis, style: look.ui),
+              child: Text(
+                session.template.title,
+                overflow: TextOverflow.ellipsis,
+                style: look.type.text,
+              ),
             ),
-            Text('⌄', style: look.muted),
+            CosmicIconView(CosmicIcon.opensDown, color: look.colors.ink),
           ],
         ),
       ),

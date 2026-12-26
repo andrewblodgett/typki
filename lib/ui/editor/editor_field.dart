@@ -2,10 +2,10 @@
 /// warning in it (click to jump there; hover for all of them, with hints).
 library;
 
+import 'package:cosmic_kit/cosmic_kit.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/render/diagnostics.dart';
-import '../look.dart';
 import '../widgets.dart';
 
 const messageHeight = 24.0;
@@ -77,16 +77,16 @@ class EditorField extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = Look.of(context);
     final color = switch (message.severity) {
-      Severity.error => look.theme.error,
-      Severity.warning => look.theme.warning,
-      null => look.theme.muted,
+      Severity.error => look.colors.error,
+      Severity.warning => look.colors.warning,
+      null => look.colors.detail,
     };
     final target = message.jumpTo;
     final line = Text(
       message.text,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: look.ui.copyWith(color: color),
+      style: look.type.text.copyWith(color: color),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

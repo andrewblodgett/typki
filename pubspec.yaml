@@ -6,11 +6,14 @@ version: 0.2.0
 environment:
   sdk: ^3.14.2
 
-# Kept small on purpose, like minimalist_journal's: Flutter itself, flutter_svg
+# Kept small on purpose, like minimalist_journal's: Flutter itself, cosmic_kit (my
+# desktop apps' shared look and window, kept in packages/), flutter_svg
 # because Flutter cannot draw the SVGs Typst makes, and crypto (from the Dart team)
 # for the SHA-256 in a card's preamble hash.
 dependencies:
   args: ^2.7.0
+  cosmic_kit:
+    path: packages/cosmic_kit
   crypto: ^3.0.6
   flutter:
     sdk: flutter

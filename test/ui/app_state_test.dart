@@ -5,6 +5,7 @@ library;
 
 import 'dart:io';
 
+import 'package:cosmic_kit/cosmic_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:typki/core/anki/ankiconnect.dart';
 import 'package:typki/core/anki/fake_anki.dart';
@@ -20,7 +21,6 @@ import 'package:typki/ui/browse_session.dart';
 import 'package:typki/ui/capture_session.dart';
 import 'package:typki/ui/save_queue.dart';
 import 'package:typki/ui/setup_page.dart';
-import 'package:typki/ui/themes.dart';
 
 import '../support.dart';
 
@@ -595,9 +595,11 @@ void main() {
     });
   });
 
-  test('choosing a theme is remembered', () async {
-    app.chooseTheme(themes.firstWhere((theme) => theme.dark != app.theme.dark));
+  test('a changed look is remembered', () {
+    expect(app.look.source, LookSource.cosmic);
+    app.changeLook(app.look.copyWith(source: LookSource.oneTheme, theme: 'paper'));
     final saved = AppSettings.load(app.paths.settings.file);
-    expect(saved.theme, app.theme.name);
+    expect(LookSettings.fromJson(saved.look), app.look);
+    expect(app.look.theme, 'paper');
   });
 }

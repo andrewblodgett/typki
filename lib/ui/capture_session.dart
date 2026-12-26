@@ -24,7 +24,6 @@ import 'editor/editor_field.dart';
 import 'editor/typst_controller.dart';
 import 'preview.dart';
 import 'save_queue.dart';
-import 'themes.dart';
 
 const renderDelay = Duration(milliseconds: 60);
 const autosaveDelay = Duration(milliseconds: 400);
@@ -46,9 +45,8 @@ class CaptureSession extends ChangeNotifier {
     required this.draftStore,
     required this.reviewFolder,
     required this.catalog,
-    required TypkiTheme theme,
-  }) : front = TypstController(theme: theme),
-       back = TypstController(theme: theme) {
+  }) : front = TypstController(),
+       back = TypstController() {
     headerText = _readHeader();
     templates = templatesFromHeader(headerText);
     _onTextChange(front, _onSourceChanged);
@@ -117,11 +115,6 @@ class CaptureSession extends ChangeNotifier {
   late final Debouncer _renderTimer;
   late final Debouncer _autosaveTimer;
   late final Debouncer _draftTimer;
-
-  set theme(TypkiTheme theme) {
-    front.theme = theme;
-    back.theme = theme;
-  }
 
   void _onTextChange(TextEditingController controller, void Function() onChange) {
     var last = controller.text;

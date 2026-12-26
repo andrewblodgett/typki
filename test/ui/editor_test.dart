@@ -1,12 +1,14 @@
+import 'package:cosmic_kit/cosmic_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:typki/core/render/diagnostics.dart';
 import 'package:typki/core/typst_syntax/catalog.dart';
+import 'package:typki/ui/code_colors.dart';
 import 'package:typki/ui/editor/typst_controller.dart';
 import 'package:typki/ui/editor/typst_editor.dart';
-import 'package:typki/ui/look.dart';
-import 'package:typki/ui/themes.dart';
+
+final _look = Look(const LookSettings(source: LookSource.oneTheme));
 
 const catalog = Catalog({
   'math': {'frac': Entry('frac', 'function')},
@@ -19,7 +21,7 @@ Future<(TypstController, GlobalKey<TypstEditorState>)> pumpEditor(
   String text = '',
   String header = '',
 }) async {
-  final controller = TypstController(theme: defaultTheme)..text = text;
+  final controller = TypstController()..text = text;
   controller.select(text.length);
   final focus = FocusNode();
   final key = GlobalKey<TypstEditorState>();
@@ -27,7 +29,7 @@ Future<(TypstController, GlobalKey<TypstEditorState>)> pumpEditor(
     WidgetsApp(
       color: const Color(0xff000000),
       builder: (context, _) => LookScope(
-        look: Look(defaultTheme),
+        look: _look,
         child: Overlay(
           initialEntries: [
             OverlayEntry(
@@ -156,9 +158,27 @@ void main() {
       return root.children!.cast<TextSpan>().firstWhere((span) => span.text!.contains(text));
     }
 
-    expect(spanFor('b').style?.color, isNot(defaultTheme.comment));
+    expect(spanFor('b').style?.color, isNot(_look.colors.detail));
     controller.text = '/* a\nb */';
-    expect(spanFor('b').style?.color, defaultTheme.comment);
+    expect(spanFor('b').style?.color, _look.colors.detail);
+  });
+
+  testWidgets('code keeps its colors before, in and after bold text', (tester) async {
+    final (controller, _) = await pumpEditor(tester, text: r'$1$ *bold $2$* $3$');
+    final root = controller.buildTextSpan(
+      context: tester.element(find.byType(EditableText)),
+      withComposing: false,
+    );
+    final spans = root.children!.cast<TextSpan>();
+    final numbers = spans
+        .where((span) => RegExp(r'^\d$').hasMatch(span.text!))
+        .map((span) => span.style!);
+    expect(numbers.map((style) => style.color), everyElement(CodeColors.onDark.number));
+    expect(numbers.map((style) => style.fontWeight), [null, FontWeight.bold, null]);
+    expect(
+      spans.firstWhere((span) => span.text!.contains('bold')).style!.fontWeight,
+      FontWeight.bold,
+    );
   });
 
   testWidgets('a compile error is underlined where it is', (tester) async {

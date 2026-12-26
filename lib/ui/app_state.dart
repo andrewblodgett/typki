@@ -6,6 +6,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cosmic_kit/cosmic_kit.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/anki/gateway.dart';
@@ -24,7 +25,6 @@ import 'folder_watcher.dart';
 import 'global_session.dart';
 import 'keys.dart';
 import 'save_queue.dart';
-import 'themes.dart';
 
 const reconnectInterval = Duration(seconds: 5);
 const setupReconnectInterval = Duration(milliseconds: 1500);
@@ -32,7 +32,7 @@ const noticeDuration = Duration(seconds: 4);
 const draftFileName = 'draft.json';
 const rejectedDirectoryName = 'rejected';
 
-enum AppPage { capture, browse, global }
+enum AppPage { capture, browse, global, settings }
 
 /// Where the app keeps what it needs between runs.
 final class AppPaths {
@@ -50,8 +50,7 @@ class AppState extends ChangeNotifier {
     required this.shortcuts,
     this.catalog = const Catalog(),
     bool? showSetup,
-  }) : theme = findTheme(paths.settings.theme),
-       outbox = DraftFolder(Directory('${paths.state.path}/$outboxDirectoryName')),
+  }) : outbox = DraftFolder(Directory('${paths.state.path}/$outboxDirectoryName')),
        rejected = DraftFolder(Directory('${paths.state.path}/$rejectedDirectoryName')),
        review = DraftFolder(Directory('${paths.state.path}/$reviewDirectoryName')) {
     _offerSetup = showSetup ?? !paths.settings.ankiConnectedOnce;
@@ -66,12 +65,11 @@ class AppState extends ChangeNotifier {
       draftStore: DraftStore(File('${paths.state.path}/$draftFileName')),
       reviewFolder: review,
       catalog: () => catalog,
-      theme: theme,
     )..onReviewDone = _afterReview;
     browse = BrowseSession(service)
       ..onAnkiUnreachable = _onWentOffline
       ..onError = showNoticeFor;
-    global = GlobalSession(service: service, catalog: () => catalog, theme: theme);
+    global = GlobalSession(service: service, catalog: () => catalog);
     rerender = BackgroundRerender(Rerenderer(service))..addListener(notifyListeners);
     _reconnect = Debouncer(reconnectInterval, connectToAnki);
     _noticeTimer = Debouncer(noticeDuration, _clearNotice);
@@ -107,7 +105,6 @@ class AppState extends ChangeNotifier {
   late final Debouncer _noticeTimer;
   final _watchers = <FolderWatcher>[];
 
-  TypkiTheme theme;
   AppPage page = AppPage.capture;
   bool ankiConnected = false;
   bool setupVisible = false;
@@ -159,22 +156,12 @@ class AppState extends ChangeNotifier {
     capture.newCard();
   }
 
-  void chooseTheme(TypkiTheme chosen) {
-    theme = chosen;
-    capture.theme = chosen;
-    global.theme = chosen;
-    paths.settings
-      ..theme = chosen.name
-      ..save();
-    notifyListeners();
-  }
+  /// How the app looks: like the desktop, until you choose otherwise.
+  LookSettings get look => LookSettings.fromJson(paths.settings.look);
 
-  /// How opaque the window stays when the theme is frosted glass.
-  double get frostOpacity => paths.settings.frostOpacity;
-
-  void setFrostOpacity(double opacity) {
+  void changeLook(LookSettings look) {
     paths.settings
-      ..frostOpacity = opacity
+      ..look = look.toJson()
       ..save();
     notifyListeners();
   }

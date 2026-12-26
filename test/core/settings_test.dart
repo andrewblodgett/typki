@@ -46,28 +46,26 @@ void main() {
   });
 
   test("the app's own settings win over the Qt app's, which seed them", () {
-    writeQtSettings('[General]\nlibrary_path=/qt\ntheme=Nord\nanki_connected_once=true\n');
+    writeQtSettings('[General]\nlibrary_path=/qt\ntheme=Gruvbox\nanki_connected_once=true\n');
     final seeded = AppSettings.load(
       appSettingsFile(environment()),
       qtSettings: qtSettingsFile(environment()),
     );
-    expect((seeded.libraryPath, seeded.theme, seeded.ankiConnectedOnce), ('/qt', 'Nord', true));
+    expect((seeded.libraryPath, seeded.ankiConnectedOnce), ('/qt', true));
+    expect(seeded.look, {'theme': 'gruvbox'});
     seeded
       ..libraryPath = '/flutter'
       ..save();
     expect(resolveLibrary(environment: environment()).path, '/flutter');
     final reloaded = AppSettings.load(appSettingsFile(environment()));
-    expect((reloaded.libraryPath, reloaded.theme), ('/flutter', 'Nord'));
+    expect(reloaded.libraryPath, '/flutter');
+    expect(reloaded.look, {'theme': 'gruvbox'});
   });
 
-  test('the frost opacity is remembered, and kept within its range', () {
-    final file = appSettingsFile(environment());
-    expect(AppSettings.load(file).frostOpacity, defaultFrostOpacity);
-    AppSettings(file, frostOpacity: 0.6).save();
-    expect(AppSettings.load(file).frostOpacity, 0.6);
-    final settings = AppSettings(file)..frostOpacity = 0.1;
-    expect(settings.frostOpacity, lowestFrostOpacity);
-    settings.frostOpacity = 2;
-    expect(settings.frostOpacity, highestFrostOpacity);
+  test('a theme that is no longer there leaves the look as it comes', () {
+    final file = appSettingsFile(environment())..parent.createSync(recursive: true);
+    file.writeAsStringSync('{"library_path": "/cards", "theme": "Nord", "frost_opacity": 0.6}');
+    final settings = AppSettings.load(file);
+    expect((settings.libraryPath, settings.look), ('/cards', null));
   });
 }

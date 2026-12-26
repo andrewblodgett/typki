@@ -12,7 +12,6 @@ import 'background.dart';
 import 'editor/editor_field.dart';
 import 'editor/typst_controller.dart';
 import 'preview.dart';
-import 'themes.dart';
 
 const headerWriteDelay = Duration(milliseconds: 250);
 
@@ -21,8 +20,7 @@ const sampleBack = r'''$K$ is *compact* if every open cover of $K$ has a finite 
 $ K subset.eq union.big_(i in I) U_i ==> K subset.eq U_(i_1) union dots.c union U_(i_n) $''';
 
 class GlobalSession extends ChangeNotifier {
-  GlobalSession({required this.service, required this.catalog, required TypkiTheme theme})
-    : header = TypstController(theme: theme) {
+  GlobalSession({required this.service, required this.catalog}) : header = TypstController() {
     _render = Coalescer(_renderJob, onDone: _onRendered, onError: _onRenderCrashed);
     _writeTimer = Debouncer(headerWriteDelay, flushWrites);
     var last = header.text;
@@ -51,8 +49,6 @@ class GlobalSession extends ChangeNotifier {
   late final Debouncer _writeTimer;
 
   Library get library => service.library;
-
-  set theme(TypkiTheme theme) => header.theme = theme;
 
   /// Shows the card being written as the sample, or the stock one when that
   /// is empty.

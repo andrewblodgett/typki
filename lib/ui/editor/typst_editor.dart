@@ -3,6 +3,7 @@
 /// functions, symbols and the header's definitions.
 library;
 
+import 'package:cosmic_kit/cosmic_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -11,8 +12,6 @@ import '../../core/typst_syntax/completion.dart';
 import '../../core/typst_syntax/editing.dart' as editing;
 import '../../core/typst_syntax/lexer.dart';
 import '../keys.dart';
-import '../look.dart';
-import '../widgets.dart';
 import 'typst_controller.dart';
 
 const autoclosingCharacters = {'(', ')', '[', ']', '{', '}', r'$', '"', '*', '_'};
@@ -346,24 +345,21 @@ class TypstEditorState extends State<TypstEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final look = Look.of(context);
-    return OverlayPortal(
-      controller: _popup,
-      overlayChildBuilder: _buildCompletion,
-      child: Panel(
-        focus: widget.focusNode,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: PlainField(
-          controller: _controller,
-          focusNode: widget.focusNode,
-          style: look.code,
-          expands: true,
-          editableKey: _editable,
-        ),
+  Widget build(BuildContext context) => OverlayPortal(
+    controller: _popup,
+    overlayChildBuilder: _buildCompletion,
+    child: FieldBox(
+      focusNode: widget.focusNode,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: PlainField(
+        controller: _controller,
+        focusNode: widget.focusNode,
+        style: Look.of(context).type.code,
+        expands: true,
+        editableKey: _editable,
       ),
-    );
-  }
+    ),
+  );
 
   Widget _buildCompletion(BuildContext context) {
     final completion = _completion;
@@ -372,56 +368,55 @@ class TypstEditorState extends State<TypstEditor> {
     final render = editable.renderEditable;
     final caret = render.getLocalRectForCaret(TextPosition(offset: completion.replaceStart));
     final below = render.localToGlobal(caret.bottomLeft + const Offset(0, 4));
-    final look = Look.of(context);
-    final theme = look.theme;
+    final look = Look.of(context).on(Surface.raised);
     final items = completion.items;
     return CustomSingleChildLayout(
       delegate: PlaceAt(below),
-      child: Container(
+      child: SizedBox(
         width: completionWidth,
         height: completionRowHeight * items.length.clamp(1, completionVisibleItems) + 10,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: theme.raised,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: theme.border),
-          boxShadow: const [
-            BoxShadow(color: Color(0x33000000), blurRadius: 16, offset: Offset(0, 4)),
-          ],
-        ),
-        child: ListView.builder(
-          controller: _completionScroll,
-          itemExtent: completionRowHeight,
-          itemCount: items.length,
-          itemBuilder: (context, index) {
-            final item = items[index];
-            final glyph = item.detail.length <= 2;
-            return GestureDetector(
-              onTap: () => _accept(item),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: index == _highlighted ? theme.selection : null,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(item.label, style: look.code, overflow: TextOverflow.ellipsis),
-                    ),
-                    const SizedBox(width: 12),
-                    Flexible(
-                      child: Text(
-                        item.detail,
-                        overflow: TextOverflow.ellipsis,
-                        style: glyph ? look.code : look.code.copyWith(color: theme.muted),
+        child: Raised(
+          padding: const EdgeInsets.all(4),
+          child: ListView.builder(
+            controller: _completionScroll,
+            itemExtent: completionRowHeight,
+            itemCount: items.length,
+            itemBuilder: (context, index) {
+              final item = items[index];
+              final glyph = item.detail.length <= 2;
+              return GestureDetector(
+                onTap: () => _accept(item),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: index == _highlighted ? look.colors.hover : null,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          item.label,
+                          style: look.type.code,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Text(
+                          item.detail,
+                          overflow: TextOverflow.ellipsis,
+                          style: glyph
+                              ? look.type.code
+                              : look.type.code.copyWith(color: look.colors.detail),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );

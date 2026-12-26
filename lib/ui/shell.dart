@@ -4,25 +4,21 @@
 /// here.
 library;
 
+import 'package:cosmic_kit/cosmic_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/library/shortcut_settings.dart';
-import '../platform/window.dart';
 import 'app_state.dart';
 import 'browse_page.dart';
 import 'capture_page.dart';
-import 'frost_strength.dart';
 import 'global_page.dart';
 import 'keys.dart';
-import 'look.dart';
+import 'settings_page.dart';
 import 'setup_page.dart';
-import 'themes.dart';
-import 'widgets.dart';
-import 'window_buttons.dart';
-import 'window_frame.dart';
 
 const _quit = SingleActivator(LogicalKeyboardKey.keyQ, control: true);
+const _settings = SingleActivator(LogicalKeyboardKey.comma, control: true);
 
 /// The actions shortcuts and the menu run, by their key in settings.toml.
 Map<String, void Function()> shortcutHandlers(AppState app, BuildContext context) => {
@@ -61,10 +57,11 @@ Future<void> quit(AppState app, AppWindow window) async {
 }
 
 class Shell extends StatelessWidget {
-  const Shell({super.key, required this.app, required this.window});
+  const Shell({super.key, required this.app, required this.window, required this.desktop});
 
   final AppState app;
   final AppWindow window;
+  final DesktopThemeWatcher desktop;
 
   /// The shortcuts as settings.toml sets them, each with its action key.
   Map<String, SingleActivator> get _activators => {
@@ -75,58 +72,66 @@ class Shell extends StatelessWidget {
   Widget build(BuildContext context) {
     final activators = _activators;
     final handlers = shortcutHandlers(app, context);
-    final reserved = {...activators.values, _quit};
     return CallbackShortcuts(
       bindings: {
         for (final MapEntry(:key, :value) in activators.entries) value: handlers[key]!,
         _quit: () => quit(app, window),
+        _settings: () => app.showPage(AppPage.settings),
       },
-      child: Focus(
+      // A scope, so that when a field lets the keyboard go it stays within reach
+      // of these keys.
+      child: FocusScope(
         autofocus: true,
-        child: WindowFrame(
-          window: window,
-          child: ListenableBuilder(
-            listenable: app,
-            builder: (context, _) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _TopBar(app: app, window: window, activators: activators),
-                Expanded(
-                  child: app.setupVisible
-                      ? SetupPage(error: app.setupError, onDismiss: app.dismissSetup)
-                      : IndexedStack(
-                          index: app.page.index,
-                          children: [
-                            CapturePage(
-                              session: app.capture,
-                              reservedKeys: reserved,
-                              newCardKeys: switch (activators['new_card']) {
-                                final keys? => describeKeys(keys),
-                                null => '',
-                              },
-                            ),
-                            BrowsePage(
-                              session: app.browse,
-                              onOpen: app.openNote,
-                              onDelete: app.deleteNote,
-                            ),
-                            GlobalPage(session: app.global, reservedKeys: reserved),
-                          ],
-                        ),
+        child: ListenableBuilder(
+          listenable: app,
+          builder: (context, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _TopBar(app: app, window: window, activators: activators),
+              Expanded(
+                // As clear as the window's glass, but with its quiet text gray.
+                child: Panel(
+                  rounded: false,
+                  clear: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: _page(activators)),
+                      _StatusBar(app: app),
+                    ],
+                  ),
                 ),
-                _StatusBar(app: app),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+
+  Widget _page(Map<String, SingleActivator> activators) {
+    if (app.setupVisible) return SetupPage(error: app.setupError, onDismiss: app.dismissSetup);
+    final reserved = {...activators.values, _quit, _settings};
+    return IndexedStack(
+      index: app.page.index,
+      children: [
+        CapturePage(
+          session: app.capture,
+          reservedKeys: reserved,
+          newCardKeys: switch (activators['new_card']) {
+            final keys? => describeKeys(keys),
+            null => '',
+          },
+        ),
+        BrowsePage(session: app.browse, onOpen: app.openNote, onDelete: app.deleteNote),
+        GlobalPage(session: app.global, reservedKeys: reserved),
+        SettingsPage(app: app, desktop: desktop),
+      ],
+    );
+  }
 }
 
-/// The tabs, the menu and the window buttons. Its empty parts are the
-/// window's title bar: drag them to move the window, double-click them to
-/// maximize it.
+/// The tabs, the menu and the window buttons.
 class _TopBar extends StatelessWidget {
   const _TopBar({required this.app, required this.window, required this.activators});
 
@@ -134,76 +139,46 @@ class _TopBar extends StatelessWidget {
   final AppWindow window;
   final Map<String, SingleActivator> activators;
 
-  @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      Positioned.fill(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanStart: (_) => window.startMove(),
-          onDoubleTap: window.toggleMaximize,
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.only(left: 16, right: 4, top: 4),
-        child: Row(
-          children: [
-            if (!app.setupVisible) ..._tabs(context),
-            const Spacer(),
-            if (!app.setupVisible)
-              Builder(
-                builder: (context) => Button(
-                  '☰',
-                  key: const ValueKey('menu'),
-                  kind: ButtonKind.flat,
-                  canFocus: false,
-                  onTap: () => _openMenu(context),
-                ),
-              ),
-            const SizedBox(width: 8),
-            WindowButtons(window: window, onClose: () => quit(app, window)),
-          ],
-        ),
-      ),
-    ],
-  );
+  static const _tabs = [
+    (AppPage.capture, 'Capture'),
+    (AppPage.browse, 'Browse'),
+    (AppPage.global, 'Global'),
+    (AppPage.settings, 'Settings'),
+  ];
 
-  List<Widget> _tabs(BuildContext context) {
-    final look = Look.of(context);
-    return [
-      for (final (page, label) in [
-        (AppPage.capture, 'Capture'),
-        (AppPage.browse, 'Browse'),
-        (AppPage.global, 'Global'),
-      ])
-        Clickable(
-          key: ValueKey('tab-${page.name}'),
-          canFocus: false,
-          onTap: () => app.showPage(page),
-          builder: (context, hovered, _) {
-            final current = app.page == page;
-            return Container(
-              margin: const EdgeInsets.symmetric(horizontal: 10),
-              padding: const EdgeInsets.only(top: 10, bottom: 8, left: 4, right: 4),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    width: 2,
-                    color: current ? look.theme.accent : const Color(0x00000000),
-                  ),
-                ),
+  @override
+  Widget build(BuildContext context) => TitleBar(
+    window: window,
+    child: Padding(
+      padding: const EdgeInsets.only(left: 7),
+      child: Row(
+        children: [
+          if (!app.setupVisible)
+            for (final (page, label) in _tabs)
+              BarTab(
+                key: ValueKey('tab-${page.name}'),
+                label: label,
+                selected: app.page == page,
+                onTap: () => app.showPage(page),
               ),
-              child: Text(
-                label,
-                style: look.ui.copyWith(
-                  color: current || hovered ? look.theme.text : look.theme.muted,
-                ),
+          const Spacer(),
+          if (!app.setupVisible)
+            Builder(
+              builder: (context) => IconButton(
+                CosmicIcon.menu,
+                key: const ValueKey('menu'),
+                tooltip: 'Menu',
+                color: TitleBarStyle.of(context).control.color,
+                canFocus: false,
+                onTap: () => _openMenu(context),
               ),
-            );
-          },
-        ),
-    ];
-  }
+            ),
+          SizedBox(width: Look.of(context).density.small),
+          WindowButtons(window: window, onClose: () => quit(app, window)),
+        ],
+      ),
+    ),
+  );
 
   void _openMenu(BuildContext context) {
     final handlers = shortcutHandlers(app, context);
@@ -225,32 +200,9 @@ class _TopBar extends StatelessWidget {
         for (final action in shortcutActions)
           if (_viewActions.contains(action.key)) item(action),
       ],
-      [
-        MenuItem('Theme…', () => _openThemes(context, position)),
-        if (app.theme.frosted)
-          MenuItem(
-            'Frost strength…',
-            window.state.frostAvailable ? () => showFrostStrength(context, position, app) : null,
-            detail: window.state.frostAvailable ? null : 'needs a desktop that blurs',
-          ),
-      ],
+      [MenuItem('Settings', () => app.showPage(AppPage.settings), detail: describeKeys(_settings))],
       [MenuItem('Quit', () => quit(app, window), detail: describeKeys(_quit))],
     ]);
-  }
-
-  void _openThemes(BuildContext context, Offset position) {
-    MenuItem item(TypkiTheme theme) =>
-        MenuItem(theme.name, () => app.chooseTheme(theme), checked: theme == app.theme);
-    showMenuAt(context, position, [
-      [
-        for (final theme in themes)
-          if (theme.dark) item(theme),
-      ],
-      [
-        for (final theme in themes)
-          if (!theme.dark) item(theme),
-      ],
-    ], highlighted: themes.indexOf(app.theme));
   }
 }
 
@@ -290,8 +242,8 @@ class _StatusBar extends StatelessWidget {
             Button(
               review == 1 ? '1 card to review' : '$review cards to review',
               key: const ValueKey('review'),
-              kind: ButtonKind.flat,
-              color: look.theme.accent,
+              kind: ButtonKind.text,
+              color: look.colors.accentText,
               canFocus: false,
               onTap: () => _openReview(context),
             ),
@@ -303,8 +255,8 @@ class _StatusBar extends StatelessWidget {
                 child: Button(
                   rejected == 1 ? '1 card not saved' : '$rejected cards not saved',
                   key: const ValueKey('rejected'),
-                  kind: ButtonKind.flat,
-                  color: look.theme.error,
+                  kind: ButtonKind.text,
+                  color: look.colors.error,
                   canFocus: false,
                   onTap: app.reopenRejected,
                 ),
@@ -318,7 +270,7 @@ class _StatusBar extends StatelessWidget {
                 key: const ValueKey('indicator'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: look.muted,
+                style: look.type.text.copyWith(color: look.colors.detail),
               ),
             ),
           ),

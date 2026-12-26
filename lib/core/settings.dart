@@ -12,18 +12,8 @@ import 'dart:io';
 import 'library/files.dart';
 
 const libraryPathSetting = 'library_path';
-const themeSetting = 'theme';
 const ankiConnectedOnceSetting = 'anki_connected_once';
-const frostOpacitySetting = 'frost_opacity';
-
-/// How opaque a frosted window stays: at 1 the desktop would not show at all,
-/// and below about a half the text gets hard to read over a busy desktop.
-const lowestFrostOpacity = 0.5;
-const highestFrostOpacity = 0.95;
-const defaultFrostOpacity = 0.78;
-
-double clampFrostOpacity(double opacity) =>
-    opacity.clamp(lowestFrostOpacity, highestFrostOpacity).toDouble();
+const lookSetting = 'look';
 
 /// Cards saved while Anki was closed. The app sends them once it connects.
 const outboxDirectoryName = 'outbox';
@@ -59,13 +49,7 @@ File appSettingsFile([Map<String, String>? environment]) =>
 
 /// What the app remembers between runs.
 class AppSettings {
-  AppSettings(
-    this.file, {
-    this.libraryPath,
-    this.theme,
-    this.ankiConnectedOnce = false,
-    double frostOpacity = defaultFrostOpacity,
-  }) : _frostOpacity = clampFrostOpacity(frostOpacity);
+  AppSettings(this.file, {this.libraryPath, this.look, this.ankiConnectedOnce = false});
 
   /// The settings in [file], else what the Qt app saved, else none.
   factory AppSettings.load(File file, {File? qtSettings}) {
@@ -75,12 +59,8 @@ class AppSettings {
         return AppSettings(
           file,
           libraryPath: data[libraryPathSetting] as String?,
-          theme: data[themeSetting] as String?,
+          look: data[lookSetting] as Map<String, Object?>? ?? _olderLook(data['theme']),
           ankiConnectedOnce: data[ankiConnectedOnceSetting] == true,
-          frostOpacity: switch (data[frostOpacitySetting]) {
-            final num opacity => opacity.toDouble(),
-            _ => defaultFrostOpacity,
-          },
         );
       } on FormatException {
         // A damaged file is replaced the next time settings are saved.
@@ -93,7 +73,7 @@ class AppSettings {
       return AppSettings(
         file,
         libraryPath: qt[libraryPathSetting],
-        theme: qt[themeSetting],
+        look: _olderLook(qt['theme']),
         ankiConnectedOnce: qt[ankiConnectedOnceSetting] == 'true',
       );
     }
@@ -102,26 +82,33 @@ class AppSettings {
 
   final File file;
   String? libraryPath;
-  String? theme;
+
+  /// How the app looks, as cosmic_kit's LookSettings writes it; null until it
+  /// is changed. Kept as it is here, because the command line, which has no
+  /// Flutter to read it with, loads these settings too.
+  Map<String, Object?>? look;
 
   /// Whether Anki has ever answered; until it has, the app opens on setup.
   bool ankiConnectedOnce;
-
-  /// How opaque the window stays when the theme is frosted glass.
-  double get frostOpacity => _frostOpacity;
-  set frostOpacity(double opacity) => _frostOpacity = clampFrostOpacity(opacity);
-  double _frostOpacity;
 
   void save() => writeTextAtomically(
     file,
     const JsonEncoder.withIndent('  ').convert({
       libraryPathSetting: libraryPath,
-      themeSetting: theme,
+      lookSetting: look,
       ankiConnectedOnceSetting: ankiConnectedOnce,
-      frostOpacitySetting: frostOpacity,
     }),
   );
 }
+
+/// The look from when Typki had its own themes, where cosmic_kit has the same
+/// one: the theme to wear if you turn from the desktop's look to one theme.
+Map<String, Object?>? _olderLook(Object? theme) => switch (theme) {
+  'Gruvbox' => const {'theme': 'gruvbox'},
+  'Solarized Dark' => const {'theme': 'solarized-dark'},
+  'Solarized Light' => const {'theme': 'solarized-light'},
+  _ => null,
+};
 
 /// Reads the `[General]` keys of a Qt INI settings file. Only plain string
 /// values are understood, which is all Typki ever stored there; Qt wraps a
